@@ -12,7 +12,7 @@ options := laravel.Options{
 }
 ```
 
-## Migration and adoption
+## Migration and existing schemas
 
 Before running the application's migrations, call `telegraph.Preflight(ctx)`
 with a Laravel database context on the target PostgreSQL writer. This accepts
@@ -20,8 +20,8 @@ an empty schema without an already recorded package migration, or a compatible
 pair of existing tables in the current schema. A partial or incompatible
 schema fails closed. Then run the standard Laravel Go migrator; the package
 registers one forward-only transactional migration. Do not use migrate:fresh
-on existing data. The migration does not rewrite legacy history or delete
-adopted rows. A failed Run rolls back that migration, not earlier migrations.
+on existing data. The migration does not rewrite migration history or delete
+existing rows. This schema check does not promise PHP compatibility or import. A failed Run rolls back that migration, not earlier migrations.
 
 The schema uses bigint sequence/identity-backed primary keys, varchar(255)
 token and chat ID, nullable name/timestamps, unique bot token, unique

@@ -12,6 +12,7 @@ client, err := telegraph.NewClient(storedBot, 10*time.Second)
 if err != nil {
     return err
 }
+defer client.CloseIdleConnections()
 keyboard := telegraph.NewKeyboard().Row(
     telegraph.NewButton("Open").Action("open").Param("id", "123"),
     telegraph.NewButton("Website").URL("https://example.com"),
@@ -52,18 +53,17 @@ inline edit, with Message nil. No message ID is fabricated. A missing, zero,
 incorrect or invalid message ID (or wrong numeric chat ID) is a protocol
 failure; the result of delivery may still be unknown.
 
-## Legacy callbacks
+## Callback payloads
 
-EncodeCallback and DecodeCallback use action:name;key:value in insertion
-order, matching the action-first payloads produced by DefStudio Telegraph.
-Param takes a string; use strconv to format integers. The encoder trims the
-same ASCII edge characters as PHP trim. Empty parameter values are supported.
-The complete payload must be valid UTF-8 and at most 64 bytes. Empty action
-or keys, duplicate keys (including action), embedded NUL, colon and semicolon
-in values, malformed pairs and noncanonical whitespace are rejected. PHP
-splits values on colon and overwrites duplicate keys; rejecting those
-ambiguous cases prevents silent truncation/overwrites. No escaping scheme
-is invented. Decoding does not authorize or dispatch an action.
+EncodeCallback and DecodeCallback use the package's action:name;key:value
+format in insertion order. Param takes a string; use strconv to format integers.
+The encoder trims ASCII edge characters (space, tab, newline, carriage return,
+NUL and vertical tab). Empty parameter values are supported. The complete payload
+must be valid UTF-8 and at most 64 bytes. Empty action or keys, duplicate keys
+(including action), embedded NUL, colon and semicolon in values, malformed pairs
+and noncanonical whitespace are rejected. No escaping scheme is invented.
+Decoding does not authorize or dispatch an action. This is the Go package's own
+contract, not a PHP compatibility guarantee.
 Only URL and action buttons are supported in this milestone.
 
 ## Delivery failures

@@ -17,9 +17,16 @@ type Message struct {
 	keyboard                          Keyboard
 }
 
-func Text(text string) Message                { return Message{text: text} }
-func HTML(text string) Message                { return Message{text: text, html: true} }
-func (m Message) WithoutPreview() Message     { m.withoutPreview = true; return m }
+// Text creates a plain-text message.
+func Text(text string) Message { return Message{text: text} }
+
+// HTML creates a message using Telegram HTML parse mode.
+func HTML(text string) Message { return Message{text: text, html: true} }
+
+// WithoutPreview disables link previews.
+func (m Message) WithoutPreview() Message { m.withoutPreview = true; return m }
+
+// Keyboard attaches an inline keyboard to the message.
 func (m Message) Keyboard(k Keyboard) Message { m.keyboard = k; m.hasKeyboard = true; return m }
 
 func (m Message) fields() (models.ParseMode, *models.LinkPreviewOptions, models.ReplyMarkup, error) {
@@ -141,6 +148,7 @@ func (c ChatClient) EditText(ctx context.Context, id int, m Message) (EditResult
 	return c.client.editText(ctx, &bot.EditMessageTextParams{ChatID: c.chatID, MessageID: id}, m, false)
 }
 
+// ReplaceKeyboard replaces or clears a chat message keyboard.
 func (c ChatClient) ReplaceKeyboard(ctx context.Context, id int, k Keyboard) (EditResult, error) {
 	if err := c.ready(ctx); err != nil {
 		return EditResult{}, err
@@ -161,6 +169,8 @@ func (c *Client) EditInlineText(ctx context.Context, id string, m Message) (Edit
 	}
 	return c.editText(ctx, &bot.EditMessageTextParams{InlineMessageID: id}, m, true)
 }
+
+// ReplaceInlineKeyboard replaces or clears an inline message keyboard.
 func (c *Client) ReplaceInlineKeyboard(ctx context.Context, id string, k Keyboard) (EditResult, error) {
 	if err := c.ready(ctx); err != nil {
 		return EditResult{}, err

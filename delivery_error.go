@@ -11,6 +11,7 @@ import (
 // ErrorKind describes the failure without carrying the upstream error text.
 type ErrorKind string
 
+// Delivery error categories.
 const (
 	ValidationError ErrorKind = "validation"
 	TransportError  ErrorKind = "transport"

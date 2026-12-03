@@ -15,7 +15,7 @@ type Bot struct {
 	Chats     []Chat     `model:"has_many,foreign_key=telegraph_bot_id" json:"-"`
 }
 
-// TableName returns the compatible Telegraph table.
+// TableName returns the package table name.
 func (Bot) TableName() string { return "telegraph_bots" }
 
 // String deliberately omits all credentials and model fields.
@@ -35,5 +35,5 @@ type Chat struct {
 	Bot            *Bot       `model:"belongs_to,foreign_key=telegraph_bot_id" json:"-"`
 }
 
-// TableName returns the compatible Telegraph table.
+// TableName returns the package table name.
 func (Chat) TableName() string { return "telegraph_chats" }

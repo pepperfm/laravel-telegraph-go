@@ -16,9 +16,16 @@ type Button struct {
 	hasURL, hasAction  bool
 }
 
-func NewButton(text string) Button           { return Button{text: text} }
-func (b Button) URL(link string) Button      { b.link = link; b.hasURL = true; return b }
+// NewButton creates a button builder with the given label.
+func NewButton(text string) Button { return Button{text: text} }
+
+// URL assigns the link opened when the button is pressed.
+func (b Button) URL(link string) Button { b.link = link; b.hasURL = true; return b }
+
+// Action assigns the callback action name.
 func (b Button) Action(action string) Button { b.action = action; b.hasAction = true; return b }
+
+// Param appends an ordered callback parameter.
 func (b Button) Param(key, value string) Button {
 	b.params = append(slices.Clone(b.params), CallbackParam{key, value})
 	return b
@@ -54,6 +61,7 @@ func (b Button) build() (models.InlineKeyboardButton, error) {
 // represents an explicit empty keyboard when attached to a message.
 type Keyboard struct{ rows [][]Button }
 
+// NewKeyboard creates an empty inline keyboard.
 func NewKeyboard() Keyboard { return Keyboard{} }
 
 // Row returns a new keyboard with a copied row.

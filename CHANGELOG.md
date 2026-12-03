@@ -1,0 +1,21 @@
+# Changelog
+
+## v0.1.0
+
+First release candidate; the tag is created only after release verification and approval.
+
+### Added
+
+- Laravel Go package registration and PostgreSQL bot/chat models, migration, preflight and typed store.
+- Fluent plain/HTML messages, preview suppression, URL/action inline keyboards and ordered callback encoding.
+- Send, edit text, replace markup, inline edits and callback acknowledgement using SDK models and typed delivery errors.
+- Canonical bot-bound webhook registration, secret authentication, bounded decoding, explicit synchronous command/action dispatch and application policy hook.
+- Deep links, native Laravel Go notifications, serializable recipient/message payloads and an injectable HTTP transport for offline tests.
+- Unit, race, disposable PostgreSQL and independent Laravel Go integration tests.
+
+### Compatibility
+
+Go 1.27.4 minimum; Laravel Go v0.1.0; go-telegram/bot v1.31.1.
+PostgreSQL only for persistence. The package is a standalone Go adapter;
+PHP backwards compatibility, polling, media and full SDK coverage are
+outside this release. Applications own authorization and deduplication.

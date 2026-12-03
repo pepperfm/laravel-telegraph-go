@@ -2,17 +2,46 @@
 
 Fluent Telegram Bot API integration for Laravel Go, inspired by [DefStudio Telegraph](https://github.com/defstudio/telegraph) and powered by [go-telegram/bot](https://github.com/go-telegram/bot).
 
-## Status
+## v0.1.0
 
-Pre-release: Laravel Go package registration, PostgreSQL bot/chat persistence, fluent messaging, inline keyboards, webhook routing, deep links and native notification integration are available.
+The first release targets Laravel Go integration: persistent bot/chat models,
+fluent messaging, inline keyboards, webhooks, deep links and native notifications.
+Full SDK coverage is planned for 1.0, not included in this release.
 
-- Module: `github.com/pepperfm/laravel-telegraph-go`
-- Package: `telegraph`
-- Go: 1.27.4 or newer
-- SDK: `github.com/go-telegram/bot v1.31.1`
-- Laravel Go: `go.laravel.com v0.1.0` (PostgreSQL persistence tested)
+| Component | Required / tested |
+|---|---|
+| Go | 1.27.4 minimum |
+| Laravel Go | go.laravel.com v0.1.0 |
+| Telegram SDK | github.com/go-telegram/bot v1.31.1 |
+| Persistence | PostgreSQL, Laravel Go PostgreSQL driver |
 
-The first release targets core messaging, inline keyboards, webhooks and persistent bot/chat models. A later 1.0 release targets the full supported SDK surface.
+## Installation
+
+Once the v0.1.0 tag is published, install it with:
+
+```sh
+go get github.com/pepperfm/laravel-telegraph-go@v0.1.0
+```
+
+Import the module as:
+
+```go
+import telegraph "github.com/pepperfm/laravel-telegraph-go"
+```
+
+Register the package and PostgreSQL driver in your application's options:
+
+```go
+options := laravel.Options{
+    Packages: []laravel.Package{telegraph.New()},
+    Drivers:  []db.Driver{postgres.Driver},
+}
+```
+
+Supply the application's own database configuration and use its standard
+migrator. Run Preflight against the target writer before migration. See
+[registration, schema and persistence](docs/persistence.md) for the exact
+requirements. The package does not start a server, worker or polling loop.
 
 ## Messaging
 
@@ -25,6 +54,20 @@ See [webhook setup and dispatch](docs/webhooks.md) for the canonical route, regi
 ## Notifications and deep links
 
 See [notifications and deep links](docs/notifications.md) and the [MVP contract matrix](docs/mvp-contracts.md) for native Laravel Go integration and verification.
+
+## Scope and limitations
+
+- PostgreSQL persistence only; no PHP migration or backwards compatibility guarantee.
+- Plain and HTML text; URL and action inline keyboards; send, edit text,
+  replace markup and callback acknowledgement.
+- Synchronous authenticated message/callback webhook dispatch. Polling, media,
+  payments and other SDK operations outside the MVP are not included.
+- Use Laravel's own queue and application authorization/idempotency.
+  No implicit outbound retries or exactly-once delivery guarantee.
+- Use non-nil contexts; framework-bound APIs require a Laravel application
+  context. Treat SDK models and application callbacks as trusted code.
+
+See the [MVP matrix](docs/mvp-contracts.md) and [release checklist](docs/release.md).
 
 ## Development
 

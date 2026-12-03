@@ -5,7 +5,7 @@ import (
 	"unicode/utf8"
 )
 
-// CallbackParam is an ordered legacy Telegraph callback parameter.
+// CallbackParam is an ordered callback parameter.
 type CallbackParam struct{ Key, Value string }
 
 // Callback is decoded data, not permission to invoke a handler.
@@ -19,7 +19,7 @@ func validPart(s string, empty bool) bool {
 	return (empty || s != "") && utf8.ValidString(s) && !strings.ContainsAny(s, ":;\x00")
 }
 
-// EncodeCallback uses the legacy action:name;key:value format. Parameter
+// EncodeCallback uses the action:name;key:value format. Parameter
 // order is preserved; ambiguous delimiters and duplicate keys are rejected.
 func EncodeCallback(action string, params ...CallbackParam) (string, error) {
 	action = legacyTrim(action)
@@ -48,7 +48,7 @@ func EncodeCallback(action string, params ...CallbackParam) (string, error) {
 	return result, nil
 }
 
-// DecodeCallback strictly parses a legacy callback, preserving parameter order.
+// DecodeCallback strictly parses a callback, preserving parameter order.
 func DecodeCallback(data string) (Callback, error) {
 	if len(data) == 0 || len(data) > 64 || !utf8.ValidString(data) {
 		return Callback{}, invalidDelivery()

@@ -15,6 +15,7 @@ func ExampleClient() {
 		if err != nil {
 			return nil, err
 		}
+		defer client.CloseIdleConnections()
 		keyboard := telegraph.NewKeyboard().Row(
 			telegraph.NewButton("Open").Action("open").Param("id", "123"),
 			telegraph.NewButton("Site").URL("https://example.com"),

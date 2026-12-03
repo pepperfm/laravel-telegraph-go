@@ -15,7 +15,7 @@ import (
 // ErrPersistence identifies a database failure without exposing driver details.
 var ErrPersistence = errors.New("telegraph: database operation failed")
 
-// ErrInvalidInput identifies invalid persistence arguments.
+// ErrInvalidInput identifies invalid package arguments.
 var ErrInvalidInput = errors.New("telegraph: invalid persistence input")
 
 // Store uses the caller's Laravel connection, including its active transaction.

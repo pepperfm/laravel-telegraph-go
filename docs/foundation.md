@@ -4,12 +4,12 @@ For the current persistence API and integration checks, see [Bot and chat persis
 
 ## Module layout
 
-A single root package, telegraph, with SDK smoke tests in sdk_test.go. No exported API, production transport, ORM, runtime logger or Laravel registration yet. Add packages only for real boundaries.
+M0 established a single root package, telegraph, with SDK smoke tests in sdk_test.go. The current public API is described in the README and the MVP matrix. Add packages only for real boundaries.
 
 ## Reviewed dependencies
 
-- github.com/go-telegram/bot v1.31.1 (Go 1.18 minimum in its metadata). Imported by smoke tests; version and sums pinned.
-- go.laravel.com v0.1.0 (Go 1.27 minimum). Source reviewed, but not imported until package registration/persistence. No unused require or local replace.
+- github.com/go-telegram/bot v1.31.1 (Go 1.18 minimum in its metadata). Used by the adapter; version and sums pinned.
+- go.laravel.com v0.1.0 (Go 1.27 minimum). Used for package registration, persistence and notifications. No unused require or local replace.
 - The module requires Go 1.27.4 or newer. The patch-level minimum addresses vulnerabilities reported in the standard library by govulncheck. Laravel Go itself requires Go 1.27.
 
 ## SDK integration contracts
@@ -28,10 +28,10 @@ Source-reviewed v0.1.0 hooks for subsequent milestones:
 - laravel.Package.Register(*laravel.Registrar) error: registration must be repeatable.
 - Registrar.Env/Config, Services, Bare, Migrations and NotificationChannels: reuse framework hooks instead of a separate service container.
 - Bare routes have no web/API middleware stack; explicitly secure webhook routes.
-- db.Migration, model.Query[T] and notification.NewChannel[N,R,M] provide typed integration points. Compile/runtime and legacy schema compatibility will be verified in M1/M3.
+- db.Migration, model.Query[T] and notification.NewChannel[N,R,M] provide typed integration points. These hooks are exercised by the current integration suite.
 
 ## Tests and checks
 
-SDK smoke tests prove a narrow integration seam, not a finished adapter. No external Telegram network, database, Redis or .env access. HTTP connections are limited to the fixture listener; redirects and proxy use are disabled. Future PostgreSQL tests must provision an isolated disposable database and role, verify identity before writes, and clean up only owned resources. Missing isolation blocks database tests; implementation belongs to M1.
+SDK smoke tests prove a narrow integration seam, not a finished adapter. No external Telegram network, database, Redis or .env access. HTTP connections are limited to the fixture listener; redirects and proxy use are disabled. The current PostgreSQL tests provision an isolated disposable database and role, verify identity before writes, and clean up only owned resources. Missing isolation blocks database tests.
 
-make check runs format, build, vet, lint, test and module consistency; make verify additionally runs race and govulncheck including test dependencies. Missing tools fail closed.
+make check runs format, build, vet, lint, test and module consistency; make verify additionally runs race, govulncheck including test dependencies, disposable PostgreSQL and the independent consumer fixture. Missing tools fail closed.

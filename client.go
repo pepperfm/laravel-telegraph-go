@@ -19,6 +19,8 @@ type Client struct {
 }
 
 const telegramEndpoint = "https://api.telegram.org"
+
+// DefaultTimeout bounds each outgoing Telegram API request.
 const DefaultTimeout = 15 * time.Second
 
 var tokenPattern = regexp.MustCompile(`^[0-9]+:[A-Za-z0-9_-]+$`)
