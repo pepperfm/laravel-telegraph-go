@@ -2,7 +2,13 @@
 
 Fluent Telegram Bot API integration for Laravel Go, inspired by [DefStudio Telegraph](https://github.com/defstudio/telegraph) and powered by [go-telegram/bot](https://github.com/go-telegram/bot).
 
-## v0.1.0
+[![Go Reference](https://pkg.go.dev/badge/github.com/pepperfm/laravel-telegraph-go.svg)](https://pkg.go.dev/github.com/pepperfm/laravel-telegraph-go)
+[![Go module](https://img.shields.io/github/v/tag/pepperfm/laravel-telegraph-go?label=Go%20module)](https://pkg.go.dev/github.com/pepperfm/laravel-telegraph-go)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+Looking for the Rust adapter? See [Laravel Telegraph for Rust](https://github.com/pepperfm/laravel-telegraph-rust) ([crates.io](https://crates.io/crates/laravel-telegraph), [API reference](https://docs.rs/laravel-telegraph)).
+
+## v0.1.x
 
 The first release targets Laravel Go integration: persistent bot/chat models,
 fluent messaging, inline keyboards, webhooks, deep links and native notifications.
@@ -17,10 +23,10 @@ Full SDK coverage is planned for 1.0, not included in this release.
 
 ## Installation
 
-Once the v0.1.0 tag is published, install it with:
+Install the library in your Go module:
 
 ```sh
-go get github.com/pepperfm/laravel-telegraph-go@v0.1.0
+go get github.com/pepperfm/laravel-telegraph-go@v0.1.1
 ```
 
 Import the module as:

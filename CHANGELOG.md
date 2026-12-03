@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.1.1
+
+- Improve package discovery with registry links, badges and a link to the Rust adapter.
+- No changes to the public API, dependencies or runtime behavior.
+
 ## v0.1.0
 
 First release candidate; the tag is created only after release verification and approval.
