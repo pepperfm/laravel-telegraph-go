@@ -66,9 +66,14 @@ func (c *Client) ForChat(chat Chat) ChatClient {
 	}
 	return target
 }
+func validNumericChatID(id string) bool {
+	n, err := strconv.ParseInt(id, 10, 64)
+	return err == nil && n != 0 && strconv.FormatInt(n, 10) == id
+}
+
 func validChatID(id string) bool {
-	if n, err := strconv.ParseInt(id, 10, 64); err == nil {
-		return n != 0 && strconv.FormatInt(n, 10) == id
+	if validNumericChatID(id) {
+		return true
 	}
 	if len(id) < 2 || len(id) > 255 || id[0] != '@' {
 		return false

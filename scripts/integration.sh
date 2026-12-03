@@ -74,3 +74,37 @@ if passed!=required:
     raise SystemExit("BLOCKED: incomplete integration suite")
 print(f"PostgreSQL integration: {len(passed)}/{len(required)} required scenarios PASS (race enabled)")
 PY
+
+# Exercise the public API from a distinct module, with a temporary local replace.
+repo=$(pwd -P)
+mkdir "$root/consumer"
+cp consumer_integration_test.go "$root/consumer/"
+cp go.sum "$root/consumer/"
+(
+    cd "$root/consumer"
+    export GOPROXY=off
+    go mod init example.com/telegraph-consumer
+    go mod edit -go=1.27.4 -require=github.com/pepperfm/laravel-telegraph-go@v0.0.0
+    go mod edit "-replace=github.com/pepperfm/laravel-telegraph-go=$repo"
+    go mod tidy
+    go test -mod=readonly -tags=integration -race -count=1 -json -run '^TestConsumerIntegration$' ./... >"$root/consumer-results.json"
+) || {
+    echo "BLOCKED: independent consumer fixture failed"
+    if [ -f "$root/consumer-results.json" ]; then
+        python3 - "$root/consumer-results.json" <<'PY2'
+import json,sys
+for line in open(sys.argv[1]):
+    event=json.loads(line)
+    if event.get("Action")=="fail" or (event.get("Output") and ("--- FAIL" in event["Output"] or ".go:" in event["Output"])):
+        print(event.get("Test",""),event.get("Output","FAIL").strip())
+PY2
+    fi
+    exit 1
+}
+python3 - "$root/consumer-results.json" <<'PY2'
+import json,sys
+events=[json.loads(line) for line in open(sys.argv[1])]
+if not any(e.get("Action")=="pass" and e.get("Test")=="TestConsumerIntegration" for e in events) or any(e.get("Action")=="skip" for e in events):
+    raise SystemExit("BLOCKED: consumer fixture not executed")
+print("Independent consumer module: PASS (race enabled)")
+PY2

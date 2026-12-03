@@ -26,21 +26,37 @@ var tokenPattern = regexp.MustCompile(`^[0-9]+:[A-Za-z0-9_-]+$`)
 // NewClient uses the official Telegram endpoint and the supplied bot token.
 // A zero timeout selects DefaultTimeout. No environment proxy is used.
 func NewClient(b Bot, timeout time.Duration) (*Client, error) {
+	return clientWithTransport(b, timeout, nil)
+}
+
+// NewClientWithTransport uses a caller-supplied transport with the official
+// Telegram endpoint. The caller owns its configuration and concurrency safety.
+// This also allows fully offline tests without replacing SDK serialization.
+func NewClientWithTransport(b Bot, timeout time.Duration, transport http.RoundTripper) (*Client, error) {
+	if transport == nil {
+		return nil, invalidDelivery()
+	}
+	return clientWithTransport(b, timeout, transport)
+}
+
+func clientWithTransport(b Bot, timeout time.Duration, transport http.RoundTripper) (*Client, error) {
 	if timeout == 0 {
 		timeout = DefaultTimeout
 	}
 	if timeout < 0 {
 		return nil, invalidDelivery()
 	}
-	transport := &http.Transport{
-		DialContext:         (&net.Dialer{Timeout: timeout, KeepAlive: 30 * time.Second}).DialContext,
-		TLSHandshakeTimeout: timeout, IdleConnTimeout: 90 * time.Second,
-		MaxIdleConns: 32, MaxIdleConnsPerHost: 8,
+	if transport == nil {
+		transport = &http.Transport{
+			DialContext:         (&net.Dialer{Timeout: timeout, KeepAlive: 30 * time.Second}).DialContext,
+			TLSHandshakeTimeout: timeout, IdleConnTimeout: 90 * time.Second,
+			MaxIdleConns: 32, MaxIdleConnsPerHost: 8,
+		}
 	}
 	return newClient(b, telegramEndpoint, transport, timeout)
 }
 
-// Transport injection remains private until the public fake API is defined.
+// Keep endpoint overrides private; public transport injection retains the official URL.
 func newClient(b Bot, endpoint string, transport http.RoundTripper, timeout time.Duration) (*Client, error) {
 	if b.ID < 0 || len(b.Token) > 255 || !tokenPattern.MatchString(b.Token) || timeout <= 0 || transport == nil {
 		return nil, invalidDelivery()

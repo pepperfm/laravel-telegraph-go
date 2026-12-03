@@ -30,11 +30,12 @@ const DefaultWebhookTimeout = 10 * time.Second
 // Username is an optional operator-confirmed bot username, without @.
 // Policy may reject an event using ErrWebhookRejected before its handler runs.
 type WebhookConfig struct {
-	BotID    int64
-	Secret   string `json:"-"`
-	Username string
-	Timeout  time.Duration
-	Policy   UpdateHandler `json:"-"`
+	BotID     int64
+	Secret    string `json:"-"`
+	Username  string
+	Timeout   time.Duration
+	Transport http.RoundTripper `json:"-"`
+	Policy    UpdateHandler     `json:"-"`
 }
 
 func (WebhookConfig) String() string     { return "telegraph.WebhookConfig{redacted}" }
@@ -70,9 +71,10 @@ func NewWebhook(cfg WebhookConfig, handlers ...Registration) (*Webhook, error) {
 	if cfg.Timeout == 0 {
 		cfg.Timeout = DefaultWebhookTimeout
 	}
+	transport := cfg.Transport
 	w := &Webhook{botID: cfg.BotID, secret: sha256.Sum256([]byte(cfg.Secret)), username: cfg.Username, timeout: cfg.Timeout, policy: cfg.Policy,
 		commands: make(map[string]UpdateHandler), actions: make(map[string]UpdateHandler),
-		openStore: func(ctx context.Context) (webhookStore, error) { return NewStore(ctx, db.From(ctx)) }, newClient: NewClient}
+		openStore: func(ctx context.Context) (webhookStore, error) { return NewStore(ctx, db.From(ctx)) }, newClient: func(b Bot, timeout time.Duration) (*Client, error) { return clientWithTransport(b, timeout, transport) }}
 	for _, r := range handlers {
 		if !validRegistration(r) {
 			return nil, ErrInvalidInput

@@ -91,7 +91,7 @@ may have reached Telegram; do not assume that a timeout or cancel implies
 non-delivery. Validation and pre-canceled contexts make no request. The
 library does not implement delivery deduplication.
 
-Tests use only a private loopback HTTP listener or an in-memory failing
-transport. Production endpoints/transport injection are not configurable
-in this milestone. Webhook dispatch and notification integration are later
-milestones.
+Tests use a private loopback HTTP listener or a non-networking transport.
+NewClientWithTransport accepts a trusted http.RoundTripper for offline tests;
+the official Telegram origin is retained. See [webhooks](webhooks.md) and
+[notifications](notifications.md) for framework integration.
