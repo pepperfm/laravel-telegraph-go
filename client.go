@@ -14,6 +14,7 @@ import (
 // construction. Share it across sends; use a different instance for each bot.
 type Client struct {
 	sdk   *bot.Bot
+	http  *http.Client
 	botID int64
 }
 
@@ -51,7 +52,7 @@ func newClient(b Bot, endpoint string, transport http.RoundTripper, timeout time
 	if err != nil {
 		return nil, invalidDelivery()
 	}
-	return &Client{sdk: sdk, botID: b.ID}, nil
+	return &Client{sdk: sdk, botID: b.ID, http: hc}, nil
 }
 
 // String prevents formatting from exposing credentials held by the SDK.
@@ -68,4 +69,13 @@ func (c *Client) ready(ctx context.Context) error {
 		return canceledDelivery(err, false)
 	}
 	return nil
+}
+
+// CloseIdleConnections releases idle connections without interrupting active
+// requests. Reuse a client for multiple calls and close idle connections
+// when the client is no longer needed.
+func (c *Client) CloseIdleConnections() {
+	if c != nil && c.http != nil {
+		c.http.CloseIdleConnections()
+	}
 }

@@ -18,7 +18,7 @@ Full verification: повторить gates и CGO_ENABLED=1 go test -race -coun
 Недостающие инструменты локальной разработки агент может устанавливать самостоятельно, предварительно сообщив пользователю, что именно устанавливается и зачем. Использовать официальные источники и совместимые версии; не менять системные настройки, не применять sudo и не обновлять глобальный toolchain без отдельного согласования. Make targets сами ничего не устанавливают.
 
 ## Review
-Проверять ошибки, nil, типы, resource lifetime, cancellation, concurrency, публичные контракты, безопасность, DB/legacy payload и тесты. Review не меняет код без запроса fix.
+Проверять ошибки, nil, типы, resource lifetime, cancellation, concurrency, публичные контракты, безопасность, DB/callback payload и тесты. Review не меняет код без запроса fix.
 
 ## Изоляция
 С M1 обязательны make integration и make verify с private disposable PostgreSQL cluster; make check остаётся без запуска БД. Проверять integration build tag также статически. Никаких пропущенных обязательных сценариев и скрытых ошибок cleanup.

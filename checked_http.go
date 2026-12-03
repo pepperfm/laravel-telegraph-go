@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strings"
 )
 
 const maxResponseBytes = 2 << 20
@@ -85,6 +86,15 @@ func (h *checkedHTTP) RoundTrip(req *http.Request) (*http.Response, error) {
 	if status < 200 || status >= 300 {
 		return nil, &DeliveryError{Kind: HTTPError, HTTPStatus: status, Unknown: true}
 	}
+	if strings.HasSuffix(req.URL.Path, "/getWebhookInfo") && !validWebhookInfoResult(env.Result) {
+		return nil, &DeliveryError{Kind: ProtocolError, HTTPStatus: status, Unknown: true}
+	}
 	resp.Body = io.NopCloser(bytes.NewReader(body))
 	return resp, nil
+}
+
+func (h *checkedHTTP) CloseIdleConnections() {
+	if transport, ok := h.transport.(interface{ CloseIdleConnections() }); ok {
+		transport.CloseIdleConnections()
+	}
 }

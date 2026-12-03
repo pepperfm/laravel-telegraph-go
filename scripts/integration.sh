@@ -61,7 +61,7 @@ PY
 fi
 python3 - "$root/results.json" <<'PY'
 import json,sys
-required={"TestPostgresFresh","TestPostgresAdoption","TestPostgresInvalidSchema","TestPostgresTransactionRollback","TestPostgresConcurrentCreate","TestPostgresFailure","TestPostgresSchemaDrift","TestPostgresSequenceAdoption","TestPostgresWriterReads","TestPostgresUnsupportedConstraints","TestPostgresExactIdentifiers"}
+required={"TestPostgresFresh","TestPostgresAdoption","TestPostgresInvalidSchema","TestPostgresTransactionRollback","TestPostgresConcurrentCreate","TestPostgresFailure","TestPostgresSchemaDrift","TestPostgresSequenceAdoption","TestPostgresWriterReads","TestPostgresUnsupportedConstraints","TestPostgresExactIdentifiers","TestPostgresWebhook"}
 passed=set()
 for line in open(sys.argv[1]):
     event=json.loads(line)
