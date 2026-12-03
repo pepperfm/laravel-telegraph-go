@@ -4,7 +4,7 @@ Fluent Telegram Bot API integration for Laravel Go, inspired by [DefStudio Teleg
 
 ## Status
 
-Pre-release: Laravel Go package registration, PostgreSQL bot/chat persistence and SDK compatibility tests are available. Fluent messaging and webhook routing are planned.
+Pre-release: Laravel Go package registration, PostgreSQL bot/chat persistence, fluent messaging and inline keyboards are available. Webhook routing and notification integration are planned.
 
 - Module: `github.com/pepperfm/laravel-telegraph-go`
 - Package: `telegraph`
@@ -13,6 +13,10 @@ Pre-release: Laravel Go package registration, PostgreSQL bot/chat persistence an
 - Laravel Go: `go.laravel.com v0.1.0` (PostgreSQL persistence tested)
 
 The first release targets core messaging, inline keyboards, webhooks and persistent bot/chat models. A later 1.0 release targets the full supported SDK surface.
+
+## Messaging
+
+See [messaging and inline keyboards](docs/messaging.md) for client creation, send/edit, callbacks, legacy payload compatibility and delivery errors.
 
 ## Development
 

@@ -5,7 +5,7 @@
 ## v0.1.0 — Laravel Go integration MVP
 - [x] M0 Foundation: проверить и закрепить SDK/Laravel Go API/versions, go.mod/go.sum, MIT license и upstream notices, package layout, test seam и gates; сверить локальный scope MVP.
 - [x] M1 Bot/chat persistence: модели, связи, lookup/create, регистрация сервиса и конфигурации, миграции и adoption legacy schema без потери IDs; isolated PostgreSQL roundtrip.
-- [ ] M2 Messaging/keyboards: plain/HTML, disable preview, inline rows/flatten, URL/action/param, legacy callback codec, sendMessage, editMessageText, editMessageReplyMarkup, answerCallbackQuery, typed errors/results/message ID, payload tests.
+- [x] M2 Messaging/keyboards: plain/HTML, disable preview, inline rows/flatten, URL/action/param, legacy callback codec, sendMessage, editMessageText, editMessageReplyMarkup, answerCallbackQuery, typed errors/results/message ID, payload tests.
 - [ ] M3 Webhooks: register/delete/info по реальному контракту, secret middleware, bot resolution, /start с параметром, callback dispatch по allowlist, update/message/from/chat context, unknown chat policy, malformed/unauthorized input.
 - [ ] M4 Integration parity: deep links, notifications, callback flows, fake/error behavior, legacy payload и persistence. Проверка через нейтральный изолированный consumer fixture/локальную зависимость, без общей БД. Бизнес-логика остаётся у потребителя. Непроверенные app-level сценарии отмечать отдельно в локальном контексте.
 - [ ] M5 Release 0.1.0: все MVP contracts покрыты, full gates/race/vulnerability scan, README/examples, limitations, compatibility matrix, changelog, license, review/verify. Tag/publish по запросу.
