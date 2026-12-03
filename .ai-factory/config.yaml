@@ -1,0 +1,12 @@
+language:
+  ui: ru
+  artifacts: ru
+  technical_terms: keep
+paths:
+  description: .ai-factory/DESCRIPTION.md
+  architecture: .ai-factory/ARCHITECTURE.md
+  rules_file: .ai-factory/RULES.md
+  roadmap: .ai-factory/ROADMAP.md
+  plans: .ai-factory/plans/
+  rules: .ai-factory/rules/
+  docs: docs/

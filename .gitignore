@@ -1,0 +1,27 @@
+.DS_Store
+.idea/
+.vscode/
+*.swp
+/bin/
+/dist/
+/build/
+*.exe
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+/coverage/
+coverage.html
+coverage.xml
+/go.work
+/go.work.sum
+.env
+.env.*
+!.env.example
+/.ai-factory/plans/
+
+# Private consumer context (never commit)
+/.ai-factory/local/
+/.ai-factory/PLAN.md
+/.ai-factory/FIX_PLAN.md
