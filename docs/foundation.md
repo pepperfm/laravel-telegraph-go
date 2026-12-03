@@ -1,4 +1,6 @@
-# Foundation
+# Foundation (M0 baseline)
+
+For the current persistence API and integration checks, see [Bot and chat persistence](persistence.md). The following describes the initial M0 baseline and SDK constraints.
 
 ## Module layout
 

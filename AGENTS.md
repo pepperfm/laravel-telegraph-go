@@ -21,6 +21,7 @@ Full verification: повторить gates и CGO_ENABLED=1 go test -race -coun
 Проверять ошибки, nil, типы, resource lifetime, cancellation, concurrency, публичные контракты, безопасность, DB/legacy payload и тесты. Review не меняет код без запроса fix.
 
 ## Изоляция
+С M1 обязательны make integration и make verify с private disposable PostgreSQL cluster; make check остаётся без запуска БД. Проверять integration build tag также статически. Никаких пропущенных обязательных сценариев и скрытых ошибок cleanup.
 Fake/httptest вместо реального Telegram. Integration tests — отдельная временная PostgreSQL database/role, не рабочая БД; Redis только при необходимости и изолированно. Не читать .env, не запускать миграции на рабочей БД. Проверить isolation до запуска тестов; при неизвестной изоляции только статические проверки.
 
 ## Релизы
