@@ -10,10 +10,13 @@
 - [x] M4 Integration parity: deep links, notifications, callback flows, fake/error behavior, callback payload и persistence. Проверка через нейтральный изолированный consumer fixture/локальную зависимость, без общей БД. Бизнес-логика остаётся у потребителя. Непроверенные app-level сценарии отмечать отдельно в локальном контексте.
 - [x] M5 Release 0.1.0: все MVP contracts покрыты, full gates/race/vulnerability scan, README/examples, limitations, compatibility matrix, changelog, license, review/verify. Tag/publish по запросу.
 
+## v0.2.0 — Laravel Go compatibility update
+- [x] M6.0 Compatibility release: Laravel Go v0.2.0, адаптация writer context, регрессии MVP, документация и проверка независимой установки. Без расширения SDK scope.
+
 ## v1.0.0 — полный адаптер go-telegram/bot
 - [ ] M6 Inventory: зафиксировать совместимую версию SDK; все exported client operations, handlers/update/lifecycle/config capabilities и ограничения. Каждая строка имеет adapter API, tests, docs, status.
 - [ ] M7 Typed/fluent API: media/files, message variants/edit/delete/forward/copy, replies/keyboards, chats/members/admin, inline, payments и всё остальное по фактической матрице SDK.
-- [ ] M8 Integration parity: update routing, lifecycle, polling/webhooks, options, upstream errors/context, advanced features. Tests/docs каждой строки; совместимость 0.1.x либо migration guide.
+- [ ] M8 Integration parity: update routing, lifecycle, polling/webhooks, options, upstream errors/context, advanced features. Tests/docs каждой строки; совместимость 0.2.x либо migration guide; учесть опубликованные 0.1.x.
 - [ ] M9 Release 1.0.0: ноль неподтверждённых/пропущенных SDK capabilities закреплённого scope, стабильный API, docs/examples, security/race/full gates, migration guide/changelog. Будущие версии SDK — отдельная работа.
 
 Scope: самостоятельный адаптер Go SDK для Laravel Go. Обратная совместимость с PHP Telegraph (URL, импорт старых схем, старые callback payload) не требуется; compatibility между опубликованными версиями Go-пакета — отдельный контракт.

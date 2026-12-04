@@ -9,7 +9,7 @@ M0 established a single root package, telegraph, with SDK smoke tests in sdk_tes
 ## Reviewed dependencies
 
 - github.com/go-telegram/bot v1.31.1 (Go 1.18 minimum in its metadata). Used by the adapter; version and sums pinned.
-- go.laravel.com v0.1.0 (Go 1.27 minimum). Used for package registration, persistence and notifications. No unused require or local replace.
+- go.laravel.com v0.2.0 (Go 1.27 minimum). Used for package registration, persistence and notifications. No unused require or local replace.
 - The module requires Go 1.27.4 or newer. The patch-level minimum addresses vulnerabilities reported in the standard library by govulncheck. Laravel Go itself requires Go 1.27.
 
 ## SDK integration contracts
@@ -24,7 +24,7 @@ M0 established a single root package, telegraph, with SDK smoke tests in sdk_tes
 
 ## Laravel Go integration
 
-Source-reviewed v0.1.0 hooks for subsequent milestones:
+The original v0.1.0 integration hooks remain in use. In v0.2.0, db.Writer(ctx) returns a context directly; retain writer routing in schema and sequence checks:
 - laravel.Package.Register(*laravel.Registrar) error: registration must be repeatable.
 - Registrar.Env/Config, Services, Bare, Migrations and NotificationChannels: reuse framework hooks instead of a separate service container.
 - Bare routes have no web/API middleware stack; explicitly secure webhook routes.

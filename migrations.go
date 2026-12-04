@@ -30,7 +30,7 @@ func tableCount(ctx context.Context) (int, error) {
 // Preflight checks an existing schema or permits a fresh installation.
 // Call before the Laravel migrator, which skips already recorded names.
 func Preflight(ctx context.Context) error {
-	ctx = db.Writer(ctx).Context(ctx)
+	ctx = db.Writer(ctx)
 	n, err := tableCount(ctx)
 	if err != nil {
 		return err
@@ -89,7 +89,7 @@ func migrateSchema(ctx context.Context) error {
 
 // ValidateSchema verifies the required schema before persistence is used.
 func ValidateSchema(ctx context.Context) error {
-	ctx = db.Writer(ctx).Context(ctx)
+	ctx = db.Writer(ctx)
 	n, err := tableCount(ctx)
 	if err != nil {
 		return err

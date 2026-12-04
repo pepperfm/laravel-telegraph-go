@@ -1,6 +1,6 @@
 # Bot and chat persistence
 
-Requires PostgreSQL and Laravel Go v0.1.0. Register `telegraph.New()` in
+Requires PostgreSQL and Laravel Go v0.2.0. Register `telegraph.New()` in
 `laravel.Options.Packages` and the Laravel PostgreSQL driver in
 `Options.Drivers`. The library uses the application's connection and
 configuration. It adds no environment variables, network calls or workers.

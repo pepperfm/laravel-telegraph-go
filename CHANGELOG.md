@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.2.0
+
+- Update Laravel Go to v0.2.0 and adapt schema preflight, validation and sequence checks to the context-returning writer API.
+- Keep the existing Telegraph public API, PostgreSQL schema, callback encoding and Telegram SDK v1.31.1 unchanged.
+- Minimum Go remains 1.27.4. Full SDK coverage remains planned for v1.0.0.
+
 ## v0.1.1
 
 - Improve package discovery with registry links, badges and a link to the Rust adapter.

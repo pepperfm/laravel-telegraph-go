@@ -11,7 +11,7 @@ import (
 // validateAdoption runs on the writer during a maintenance window, before
 // application writers are enabled. Runtime Store validation checks DDL only.
 func validateAdoption(ctx context.Context) error {
-	ctx = db.Writer(ctx).Context(ctx)
+	ctx = db.Writer(ctx)
 	if err := ValidateSchema(ctx); err != nil {
 		return err
 	}
