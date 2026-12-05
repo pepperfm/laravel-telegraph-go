@@ -182,6 +182,7 @@ func TestParity(t *testing.T) {
 	registerMediaParity(t)
 	registerAdministrationParity(t)
 	registerInteractiveParity(t)
+	registerRichBusinessParity(t)
 }
 
 func paritySendMessage(t *testing.T) {

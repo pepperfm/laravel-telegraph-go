@@ -177,15 +177,22 @@ func (c ChatClient) DeleteMessages(ctx context.Context, ids []int) error {
 	if err := c.ready(ctx); err != nil {
 		return err
 	}
-	if len(ids) == 0 || len(ids) > 100 {
+	if !validDeleteMessageIDs(ids) {
 		return invalidDelivery()
+	}
+	return deliveredOK(c.client.sdk.DeleteMessages(ctx, &bot.DeleteMessagesParams{ChatID: c.chatID, MessageIDs: ids}))
+}
+
+func validDeleteMessageIDs(ids []int) bool {
+	if len(ids) == 0 || len(ids) > 100 {
+		return false
 	}
 	for _, id := range ids {
 		if id <= 0 {
-			return invalidDelivery()
+			return false
 		}
 	}
-	return deliveredOK(c.client.sdk.DeleteMessages(ctx, &bot.DeleteMessagesParams{ChatID: c.chatID, MessageIDs: ids}))
+	return true
 }
 
 // PinChatMessage pins an explicit message, optionally without notification.

@@ -73,6 +73,12 @@ See [interactive operations](docs/interactive.md) for native poll/quiz,
 inline answers, invoices, pre-checkout, Star refunds and games.
 The adapter does not store orders, payment state, or game scores.
 
+## Rich messages and business operations (unreleased)
+
+See [rich messages and business operations](docs/rich-business.md) for native
+HTML/Markdown and structured content, scoped business reads and explicit
+business-connection deletion. Known rich DTO representation gaps remain open.
+
 ## Webhooks
 
 See [webhook setup and dispatch](docs/webhooks.md) for the canonical route, registration, authentication, handlers and acknowledgement semantics. The package is a standalone Go adapter; it does not promise PHP Telegraph backwards compatibility.

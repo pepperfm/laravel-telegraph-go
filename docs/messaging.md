@@ -115,7 +115,7 @@ the call. The adapter does not validate every Telegram-specific combination
 of SDK fields; Telegram validates semantics not covered by the adapter.
 Only regular message replies are in the current parity scope, not ephemeral
 message replies or rich-message editing. Text edit methods reject non-nil
-RichMessage before reading attachments or issuing any request until M7.12.
+RichMessage before reading attachments or issuing any request. Rich sends are available separately; rich editing remains outside pinned PHP parity.
 Send and chat edits with an explicit business connection ID also require
 a matching business connection in the returned message. Use explicit inline edit methods
 with an inline ID and no conflicting chat/message/business ID.

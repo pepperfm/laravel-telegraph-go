@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Rich-message safety: reject known variants with missing primary media identities, user identities, link targets and other essential representable payloads; preserve valid zero coordinates and empty text.
+
+- Rich-message safety: bound native DTO graph traversal before SDK serialization and reject incomplete or unknown rich response variants as protocol errors.
+
+- M7.12–13: add native rich-message sends and business message read/delete operations. Native rich result variants are supported; exact nullable list-item value preservation remains an SDK gap.
+
 - Interactive safety: check plain poll result content, reject anonymous polls with added options, apply invoice keyboard rules to native inline invoice content, and preserve provider-specific JSON for direct invoices and links.
 
 - M7.8–11: add native SDK polls and quizzes, inline answers (including cache/pagination/private switch), invoice sends and links, explicit pre-checkout decisions, Star refunds and game sends with typed results and wire coverage.
