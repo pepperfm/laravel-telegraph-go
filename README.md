@@ -61,6 +61,12 @@ See [media operations and bounded file transfers](docs/media.md). Native SDK
 media sends, albums, documented media edits, metadata and streaming downloads
 are implemented. Full PHP edit-media parity remains unresolved for video notes.
 
+## Administration (unreleased)
+
+See [chat, membership, forum and bot administration](docs/administration.md).
+Native SDK operations are available on ChatClient or Client with explicit
+targets. Known SDK representation gaps remain open in the parity matrix.
+
 ## Webhooks
 
 See [webhook setup and dispatch](docs/webhooks.md) for the canonical route, registration, authentication, handlers and acknowledgement semantics. The package is a standalone Go adapter; it does not promise PHP Telegraph backwards compatibility.

@@ -39,6 +39,15 @@ func parityMultipart(t *testing.T, method string, fields map[string]string, file
 		if r.Method != http.MethodPost || !strings.HasSuffix(r.URL.Path, "/"+method) {
 			t.Error("unexpected HTTP method or endpoint")
 		}
+		// SDK methods without parameters may use an empty POST instead of multipart.
+		if len(fields) == 0 && len(files) == 0 && r.Header.Get("Content-Type") == "" {
+			data, err := io.ReadAll(io.LimitReader(r.Body, 1))
+			if err != nil || len(data) != 0 || r.URL.RawQuery != "" {
+				t.Error("unexpected parameterless request body or query")
+			}
+			reply(t, w, http.StatusOK, response)
+			return
+		}
 		if err := r.ParseMultipartForm(1 << 20); err != nil {
 			t.Error("multipart parse failed")
 			w.WriteHeader(http.StatusBadRequest)
@@ -171,6 +180,7 @@ func TestParity(t *testing.T) {
 	t.Run("api-edit-message-reply-markup", parityEditMarkup)
 	t.Run("keyboard-builders", parityKeyboardBuilders)
 	registerMediaParity(t)
+	registerAdministrationParity(t)
 }
 
 func paritySendMessage(t *testing.T) {

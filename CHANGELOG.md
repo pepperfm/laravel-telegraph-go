@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Administration safety: reject promotion when CanRestrictMembers is false under the pinned SDK, verify invitation creator and requested options, and distinguish nil command lists from intentional clearing.
+
+- M7.4–7: add native SDK chat settings, invitations, reactions, menu buttons, moderation, membership queries, profile photos, forum topics, bot identity and command operations. Keep explicit-false promotion/demotion, invite resets, topic icon removal and default-menu retrieval as documented SDK gaps.
+
 - M7.3: add native SDK media sends, albums, documented media/caption edits, file metadata and bounded downloads to caller-owned writers. Aggregate upload limit: 50 MiB; download limit: 20 MiB. PHP video-note editing remains an explicit upstream/API discrepancy, not claimed as covered.
 
 - M7.1–2: extend the existing message builder with Markdown modes, silent/protected sends, replies and threads. Add native SDK send/edit/markup, delete, forward, copy and pin/unpin operations and immutable keyboard layout helpers.
