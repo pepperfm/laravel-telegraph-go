@@ -34,7 +34,12 @@ type NotificationMessage struct {
 
 // NewNotificationMessage validates and snapshots a fluent message for delivery.
 func NewNotificationMessage(m Message) (NotificationMessage, error) {
-	n := NotificationMessage{Text: m.text, HTML: m.html, WithoutPreview: m.withoutPreview}
+	// The queued 0.2.x snapshot cannot represent these new send options.
+	// Reject them rather than silently dropping their behavior; M8 extends the channel.
+	if m.hasSendOptions() || (m.mode != "" && m.mode != models.ParseModeHTML) {
+		return NotificationMessage{}, invalidDelivery()
+	}
+	n := NotificationMessage{Text: m.text, HTML: m.mode == models.ParseModeHTML, WithoutPreview: m.withoutPreview}
 	if m.hasKeyboard {
 		k, err := m.keyboard.Markup()
 		if err != nil {

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/go-telegram/bot"
 	"github.com/go-telegram/bot/models"
 	telegraph "github.com/pepperfm/laravel-telegraph-go"
 )
@@ -34,4 +35,31 @@ func ExampleEncodeCallback() {
 	}
 	fmt.Println(encoded)
 	// Output: action:open;id:123
+}
+
+func ExampleChatClient_SendMessage() {
+	send := func(ctx context.Context, chat telegraph.ChatClient) (*models.Message, error) {
+		return chat.SendMessage(ctx, bot.SendMessageParams{
+			Text: "Choose",
+			ReplyMarkup: models.ReplyKeyboardMarkup{
+				Keyboard:       [][]models.KeyboardButton{{{Text: "Contact", RequestContact: true}}},
+				ResizeKeyboard: true,
+			},
+		})
+	}
+	_ = send // Compile only; never execute against Telegram.
+}
+
+func ExampleMarkdownV2() {
+	send := func(ctx context.Context, chat telegraph.ChatClient) (*models.Message, error) {
+		return chat.Send(ctx, telegraph.MarkdownV2("*Hello*").Silent().ProtectContent().InThread(7).ReplyTo(42).WithoutPreview())
+	}
+	_ = send
+}
+
+func ExampleChatClient_CopyMessage() {
+	copyMessage := func(ctx context.Context, chat telegraph.ChatClient) (*models.MessageID, error) {
+		return chat.CopyMessage(ctx, bot.CopyMessageParams{FromChatID: "@source", MessageID: 42})
+	}
+	_ = copyMessage
 }

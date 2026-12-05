@@ -51,6 +51,8 @@ requirements. The package does not start a server, worker or polling loop.
 
 ## Messaging
 
+Unreleased main (M7.1–2) adds typed message operations, Markdown modes, native inline/reply markup and explicit delete/forward/copy/pin operations. These are not available in v0.2.0.
+
 See [messaging and inline keyboards](docs/messaging.md) for client creation, send/edit, callbacks, callback encoding and delivery errors.
 
 ## Webhooks
@@ -61,7 +63,7 @@ See [webhook setup and dispatch](docs/webhooks.md) for the canonical route, regi
 
 See [notifications and deep links](docs/notifications.md) and the [MVP contract matrix](docs/mvp-contracts.md) for native Laravel Go integration and verification.
 
-## Scope and limitations
+## v0.2.0 scope and limitations
 
 - PostgreSQL persistence only; no PHP migration or backwards compatibility guarantee.
 - Plain and HTML text; URL and action inline keyboards; send, edit text,

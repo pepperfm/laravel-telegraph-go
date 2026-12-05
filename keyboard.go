@@ -104,3 +104,68 @@ func (k Keyboard) Markup() (*models.InlineKeyboardMarkup, error) {
 	}
 	return markup, nil
 }
+
+// Chunk repacks the existing buttons into rows of at most size buttons.
+func (k Keyboard) Chunk(size int) (Keyboard, error) {
+	if size <= 0 {
+		return Keyboard{}, invalidDelivery()
+	}
+	var buttons []Button
+	for _, row := range k.rows {
+		if len(row) == 0 {
+			return Keyboard{}, invalidDelivery()
+		}
+		buttons = append(buttons, row...)
+	}
+	var result Keyboard
+	for start := 0; start < len(buttons); {
+		end := start + min(size, len(buttons)-start)
+		result.rows = append(result.rows, slices.Clone(buttons[start:end]))
+		start = end
+	}
+	return result, nil
+}
+
+// RightToLeft reverses the order within each row without mutating the source.
+func (k Keyboard) RightToLeft() Keyboard {
+	var result Keyboard
+	for _, row := range k.rows {
+		copied := slices.Clone(row)
+		slices.Reverse(copied)
+		result.rows = append(result.rows, copied)
+	}
+	return result
+}
+
+// ReplaceButton replaces all buttons with the given label, retaining their positions.
+func (k Keyboard) ReplaceButton(label string, replacement Button) Keyboard {
+	var result Keyboard
+	for _, row := range k.rows {
+		copied := slices.Clone(row)
+		for i, button := range copied {
+			if button.text == label {
+				copied[i] = replacement
+			}
+		}
+		result.rows = append(result.rows, copied)
+	}
+	return result
+}
+
+// DeleteButton removes all buttons with the given label and drops emptied rows.
+func (k Keyboard) DeleteButton(label string) Keyboard {
+	var result Keyboard
+	for _, row := range k.rows {
+		if len(row) == 0 {
+			result.rows = append(result.rows, nil)
+			continue
+		}
+		copied := slices.DeleteFunc(slices.Clone(row), func(button Button) bool {
+			return button.text == label
+		})
+		if len(copied) != 0 {
+			result.rows = append(result.rows, copied)
+		}
+	}
+	return result
+}

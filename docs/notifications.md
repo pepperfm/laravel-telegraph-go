@@ -44,7 +44,9 @@ Return the value (not a pointer) in notification.Messages.Channels. Laravel
 validates it before sending or enqueueing. Plain/HTML text, preview
 suppression and URL/action inline keyboards round-trip through the
 serializable NotificationMessage. Unsupported keyboard fields are rejected
-rather than silently dropped. A nil keyboard differs from an explicitly
+rather than silently dropped. New direct-message Markdown modes and send-only
+options (silent/protect/reply/thread) are rejected by NewNotificationMessage
+until the notification contract is expanded in M8. A nil keyboard differs from an explicitly
 empty keyboard.
 
 Use the framework's notification.Send or notification.Queue. Queue jobs

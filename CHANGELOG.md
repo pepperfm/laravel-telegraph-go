@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- M7.1–2: extend the existing message builder with Markdown modes, silent/protected sends, replies and threads. Add native SDK send/edit/markup, delete, forward, copy and pin/unpin operations and immutable keyboard layout helpers.
+- Native inline/reply keyboard variants use SDK models; preserve v0.2.x APIs and reject new direct-message options that the queued notification snapshot cannot represent yet.
+- Functional parity with pinned DefStudio Telegraph, not full SDK duplication, is the v1.0.0 target.
+
 ## v0.2.0
 
 - Update Laravel Go to v0.2.0 and adapt schema preflight, validation and sequence checks to the context-returning writer API.

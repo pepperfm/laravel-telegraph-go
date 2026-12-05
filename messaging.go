@@ -12,16 +12,26 @@ import (
 
 // Message is an independent value builder; context is supplied at execution.
 type Message struct {
-	text                              string
-	html, withoutPreview, hasKeyboard bool
-	keyboard                          Keyboard
+	text                        string
+	mode                        models.ParseMode
+	withoutPreview, hasKeyboard bool
+	keyboard                    Keyboard
+	silent, protectContent      bool
+	replyID, threadID           int
+	invalid                     bool
 }
 
 // Text creates a plain-text message.
 func Text(text string) Message { return Message{text: text} }
 
 // HTML creates a message using Telegram HTML parse mode.
-func HTML(text string) Message { return Message{text: text, html: true} }
+func HTML(text string) Message { return Message{text: text, mode: models.ParseModeHTML} }
+
+// Markdown creates a message using Telegram's legacy Markdown parse mode.
+func Markdown(text string) Message { return Message{text: text, mode: models.ParseModeMarkdownV1} }
+
+// MarkdownV2 creates a message using Telegram MarkdownV2.
+func MarkdownV2(text string) Message { return Message{text: text, mode: models.ParseModeMarkdown} }
 
 // WithoutPreview disables link previews.
 func (m Message) WithoutPreview() Message { m.withoutPreview = true; return m }
@@ -29,13 +39,33 @@ func (m Message) WithoutPreview() Message { m.withoutPreview = true; return m }
 // Keyboard attaches an inline keyboard to the message.
 func (m Message) Keyboard(k Keyboard) Message { m.keyboard = k; m.hasKeyboard = true; return m }
 
+// Silent sends without notification sound.
+func (m Message) Silent() Message { m.silent = true; return m }
+
+// ProtectContent prevents forwarding and saving where supported by Telegram.
+func (m Message) ProtectContent() Message { m.protectContent = true; return m }
+
+// ReplyTo replies to a positive message ID in the target chat.
+func (m Message) ReplyTo(id int) Message {
+	m.replyID = id
+	m.invalid = m.invalid || id <= 0
+	return m
+}
+
+// InThread targets a positive forum topic or message thread ID.
+func (m Message) InThread(id int) Message {
+	m.threadID = id
+	m.invalid = m.invalid || id <= 0
+	return m
+}
+
+func (m Message) hasSendOptions() bool {
+	return m.silent || m.protectContent || m.replyID != 0 || m.threadID != 0 || m.invalid
+}
+
 func (m Message) fields() (models.ParseMode, *models.LinkPreviewOptions, models.ReplyMarkup, error) {
-	if m.text == "" || !utf8.ValidString(m.text) || strings.ContainsRune(m.text, 0) {
+	if m.invalid || !validMessageText(m.text) {
 		return "", nil, nil, invalidDelivery()
-	}
-	var mode models.ParseMode
-	if m.html {
-		mode = models.ParseMode("HTML")
 	}
 	var preview *models.LinkPreviewOptions
 	if m.withoutPreview {
@@ -50,7 +80,11 @@ func (m Message) fields() (models.ParseMode, *models.LinkPreviewOptions, models.
 		}
 		markup = k
 	}
-	return mode, preview, markup, nil
+	return m.mode, preview, markup, nil
+}
+
+func validMessageText(text string) bool {
+	return text != "" && utf8.ValidString(text) && !strings.ContainsRune(text, 0)
 }
 
 // ChatClient scopes messages to a chat ID, not a local database ID.
@@ -115,6 +149,12 @@ func matchesChat(m *models.Message, target string) bool {
 	return err != nil || int64(m.Chat.ID) == id
 }
 
+// A business chat can share its numeric ID with a different connection.
+// Match the explicitly requested connection in addition to the chat.
+func matchesMessageScope(m *models.Message, target, businessID string) bool {
+	return matchesChat(m, target) && (businessID == "" || m.BusinessConnectionID == businessID)
+}
+
 func validMessage(m *models.Message) bool { return m != nil && m.ID > 0 && m.Chat.ID != 0 }
 func badResult() error                    { return &DeliveryError{Kind: ProtocolError, Unknown: true} }
 
@@ -127,14 +167,14 @@ func (c ChatClient) Send(ctx context.Context, m Message) (*models.Message, error
 	if err != nil {
 		return nil, err
 	}
-	result, err := c.client.sdk.SendMessage(ctx, &bot.SendMessageParams{ChatID: c.chatID, Text: m.text, ParseMode: mode, LinkPreviewOptions: preview, ReplyMarkup: markup})
-	if err != nil {
-		return nil, safeDelivery(err)
+	params := bot.SendMessageParams{
+		Text: m.text, ParseMode: mode, LinkPreviewOptions: preview, ReplyMarkup: markup,
+		DisableNotification: m.silent, ProtectContent: m.protectContent, MessageThreadID: m.threadID,
 	}
-	if !matchesChat(result, c.chatID) {
-		return nil, badResult()
+	if m.replyID != 0 {
+		params.ReplyParameters = &models.ReplyParameters{MessageID: m.replyID}
 	}
-	return result, nil
+	return c.SendMessage(ctx, params)
 }
 
 // EditText edits a chat message. An omitted keyboard differs from an empty one.
@@ -142,10 +182,12 @@ func (c ChatClient) EditText(ctx context.Context, id int, m Message) (EditResult
 	if err := c.ready(ctx); err != nil {
 		return EditResult{}, err
 	}
-	if id <= 0 {
-		return EditResult{}, invalidDelivery()
+	params, err := m.editParams()
+	if err != nil {
+		return EditResult{}, err
 	}
-	return c.client.editText(ctx, &bot.EditMessageTextParams{ChatID: c.chatID, MessageID: id}, m, false)
+	params.MessageID = id
+	return c.EditMessageText(ctx, params)
 }
 
 // ReplaceKeyboard replaces or clears a chat message keyboard.
@@ -153,10 +195,11 @@ func (c ChatClient) ReplaceKeyboard(ctx context.Context, id int, k Keyboard) (Ed
 	if err := c.ready(ctx); err != nil {
 		return EditResult{}, err
 	}
-	if id <= 0 {
-		return EditResult{}, invalidDelivery()
+	markup, err := k.Markup()
+	if err != nil {
+		return EditResult{}, err
 	}
-	return c.client.editKeyboard(ctx, &bot.EditMessageReplyMarkupParams{ChatID: c.chatID, MessageID: id}, k, false)
+	return c.EditMessageReplyMarkup(ctx, bot.EditMessageReplyMarkupParams{MessageID: id, ReplyMarkup: markup})
 }
 
 // EditInlineText edits an inline message; successful inline edits return true.
@@ -164,10 +207,12 @@ func (c *Client) EditInlineText(ctx context.Context, id string, m Message) (Edit
 	if err := c.ready(ctx); err != nil {
 		return EditResult{}, err
 	}
-	if !validText(id) {
-		return EditResult{}, invalidDelivery()
+	params, err := m.editParams()
+	if err != nil {
+		return EditResult{}, err
 	}
-	return c.editText(ctx, &bot.EditMessageTextParams{InlineMessageID: id}, m, true)
+	params.InlineMessageID = id
+	return c.EditInlineMessageText(ctx, params)
 }
 
 // ReplaceInlineKeyboard replaces or clears an inline message keyboard.
@@ -175,38 +220,32 @@ func (c *Client) ReplaceInlineKeyboard(ctx context.Context, id string, k Keyboar
 	if err := c.ready(ctx); err != nil {
 		return EditResult{}, err
 	}
-	if !validText(id) {
-		return EditResult{}, invalidDelivery()
-	}
-	return c.editKeyboard(ctx, &bot.EditMessageReplyMarkupParams{InlineMessageID: id}, k, true)
-}
-func (c *Client) editText(ctx context.Context, p *bot.EditMessageTextParams, m Message, inline bool) (EditResult, error) {
-	mode, preview, markup, err := m.fields()
-	if err != nil {
-		return EditResult{}, err
-	}
-	p.Text, p.ParseMode, p.LinkPreviewOptions, p.ReplyMarkup = m.text, mode, preview, markup
-	result, err := c.sdk.EditMessageText(ctx, p)
-	return edited(result, err, inline, p.MessageID, p.ChatID)
-}
-func (c *Client) editKeyboard(ctx context.Context, p *bot.EditMessageReplyMarkupParams, k Keyboard, inline bool) (EditResult, error) {
 	markup, err := k.Markup()
 	if err != nil {
 		return EditResult{}, err
 	}
-	p.ReplyMarkup = markup
-	result, err := c.sdk.EditMessageReplyMarkup(ctx, p)
-	return edited(result, err, inline, p.MessageID, p.ChatID)
+	return c.EditInlineMessageReplyMarkup(ctx, bot.EditMessageReplyMarkupParams{InlineMessageID: id, ReplyMarkup: markup})
 }
-func edited(result *models.Message, err error, inline bool, id int, target any) (EditResult, error) {
+
+func (m Message) editParams() (bot.EditMessageTextParams, error) {
+	if m.hasSendOptions() {
+		return bot.EditMessageTextParams{}, invalidDelivery()
+	}
+	mode, preview, markup, err := m.fields()
+	if err != nil {
+		return bot.EditMessageTextParams{}, err
+	}
+	return bot.EditMessageTextParams{Text: m.text, ParseMode: mode, LinkPreviewOptions: preview, ReplyMarkup: markup}, nil
+}
+
+func edited(result *models.Message, err error, inline bool, id int, target, businessID string) (EditResult, error) {
 	if err != nil {
 		return EditResult{}, safeDelivery(err)
 	}
 	if inline && result == nil {
 		return EditResult{Inline: true}, nil
 	}
-	chatID, ok := target.(string)
-	if inline || !ok || !matchesChat(result, chatID) || result.ID != id {
+	if inline || !matchesMessageScope(result, target, businessID) || result.ID != id {
 		return EditResult{}, badResult()
 	}
 	return EditResult{Message: result}, nil
