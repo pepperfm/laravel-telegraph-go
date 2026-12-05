@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"reflect"
 	"slices"
@@ -22,6 +23,15 @@ const fixtureBusinessMessage = `{"ok":true,"result":{"message_id":42,"chat":{"id
 // parityWire checks the exact endpoint, multipart fields and request count.
 // Requests use fixtureClient's isolated loopback transport.
 func parityWire(t *testing.T, method string, fields map[string]string, response string) *Client {
+	t.Helper()
+	return parityMultipart(t, method, fields, nil, response)
+}
+
+type expectedUpload struct {
+	filename, contents string
+}
+
+func parityMultipart(t *testing.T, method string, fields map[string]string, files map[string]expectedUpload, response string) *Client {
 	t.Helper()
 	var calls atomic.Int32
 	client := fixtureClient(t, func(w http.ResponseWriter, r *http.Request) {
@@ -49,6 +59,26 @@ func parityWire(t *testing.T, method string, fields map[string]string, response 
 				}
 			} else if vals[0] != want {
 				t.Errorf("field %s mismatch", key)
+			}
+		}
+		if len(r.MultipartForm.File) != len(files) {
+			t.Errorf("wrong file field count: %d", len(r.MultipartForm.File))
+		}
+		for key, want := range files {
+			headers := r.MultipartForm.File[key]
+			if len(headers) != 1 || headers[0].Filename != want.filename {
+				t.Errorf("invalid file part %s", key)
+				continue
+			}
+			f, err := headers[0].Open()
+			if err != nil {
+				t.Errorf("file part %s open failed", key)
+				continue
+			}
+			data, err := io.ReadAll(io.LimitReader(f, int64(len(want.contents)+1)))
+			closeErr := f.Close()
+			if err != nil || closeErr != nil || string(data) != want.contents {
+				t.Errorf("file part %s contents mismatch", key)
 			}
 		}
 		if err := r.MultipartForm.RemoveAll(); err != nil {
@@ -140,6 +170,7 @@ func TestParity(t *testing.T) {
 	t.Run("api-answer-callback-query", parityAnswerCallback)
 	t.Run("api-edit-message-reply-markup", parityEditMarkup)
 	t.Run("keyboard-builders", parityKeyboardBuilders)
+	registerMediaParity(t)
 }
 
 func paritySendMessage(t *testing.T) {

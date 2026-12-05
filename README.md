@@ -55,6 +55,12 @@ Unreleased main (M7.1–2) adds typed message operations, Markdown modes, native
 
 See [messaging and inline keyboards](docs/messaging.md) for client creation, send/edit, callbacks, callback encoding and delivery errors.
 
+## Media and files (unreleased)
+
+See [media operations and bounded file transfers](docs/media.md). Native SDK
+media sends, albums, documented media edits, metadata and streaming downloads
+are implemented. Full PHP edit-media parity remains unresolved for video notes.
+
 ## Webhooks
 
 See [webhook setup and dispatch](docs/webhooks.md) for the canonical route, registration, authentication, handlers and acknowledgement semantics. The package is a standalone Go adapter; it does not promise PHP Telegraph backwards compatibility.

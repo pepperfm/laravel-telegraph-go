@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- M7.3: add native SDK media sends, albums, documented media/caption edits, file metadata and bounded downloads to caller-owned writers. Aggregate upload limit: 50 MiB; download limit: 20 MiB. PHP video-note editing remains an explicit upstream/API discrepancy, not claimed as covered.
+
 - M7.1–2: extend the existing message builder with Markdown modes, silent/protected sends, replies and threads. Add native SDK send/edit/markup, delete, forward, copy and pin/unpin operations and immutable keyboard layout helpers.
 - Native inline/reply keyboard variants use SDK models; preserve v0.2.x APIs and reject new direct-message options that the queued notification snapshot cannot represent yet.
 - Functional parity with pinned DefStudio Telegraph, not full SDK duplication, is the v1.0.0 target.

@@ -13,9 +13,11 @@ import (
 // Client is an immutable bot-scoped SDK client. It makes no requests during
 // construction. Share it across sends; use a different instance for each bot.
 type Client struct {
-	sdk   *bot.Bot
-	http  *http.Client
-	botID int64
+	sdk      *bot.Bot
+	http     *http.Client
+	fileHTTP *http.Client
+	endpoint string
+	botID    int64
 }
 
 const telegramEndpoint = "https://api.telegram.org"
@@ -70,7 +72,10 @@ func newClient(b Bot, endpoint string, transport http.RoundTripper, timeout time
 	if err != nil {
 		return nil, invalidDelivery()
 	}
-	return &Client{sdk: sdk, botID: b.ID, http: hc}, nil
+	// Binary file GETs share the same underlying connection pool but not the
+	// JSON envelope validator. Both clients forbid redirects.
+	files := &http.Client{Transport: transport, Timeout: timeout, CheckRedirect: hc.CheckRedirect}
+	return &Client{sdk: sdk, botID: b.ID, http: hc, fileHTTP: files, endpoint: endpoint}, nil
 }
 
 // String prevents formatting from exposing credentials held by the SDK.
