@@ -181,6 +181,7 @@ func TestParity(t *testing.T) {
 	t.Run("keyboard-builders", parityKeyboardBuilders)
 	registerMediaParity(t)
 	registerAdministrationParity(t)
+	registerInteractiveParity(t)
 }
 
 func paritySendMessage(t *testing.T) {

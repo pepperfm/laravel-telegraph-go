@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Interactive safety: check plain poll result content, reject anonymous polls with added options, apply invoice keyboard rules to native inline invoice content, and preserve provider-specific JSON for direct invoices and links.
+
+- M7.8–11: add native SDK polls and quizzes, inline answers (including cache/pagination/private switch), invoice sends and links, explicit pre-checkout decisions, Star refunds and game sends with typed results and wire coverage.
+
 - Administration safety: reject promotion when CanRestrictMembers is false under the pinned SDK, verify invitation creator and requested options, and distinguish nil command lists from intentional clearing.
 
 - M7.4–7: add native SDK chat settings, invitations, reactions, menu buttons, moderation, membership queries, profile photos, forum topics, bot identity and command operations. Keep explicit-false promotion/demotion, invite resets, topic icon removal and default-menu retrieval as documented SDK gaps.
