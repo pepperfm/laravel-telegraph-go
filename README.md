@@ -12,7 +12,7 @@ Looking for the Rust adapter? See [Laravel Telegraph for Rust](https://github.co
 
 The v0.2.0 compatibility release targets Laravel Go v0.2.0 and retains the MVP integration scope: persistent bot/chat models,
 fluent messaging, inline keyboards, webhooks, deep links and native notifications.
-Full SDK coverage is planned for 1.0, not included in this release.
+Functional parity with DefStudio Telegraph is planned for 1.0; additional SDK-only capabilities are separate. See [SDK inventory and parity scope](docs/sdk-inventory.md).
 
 | Component | Required / tested |
 |---|---|

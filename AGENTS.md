@@ -25,7 +25,7 @@ Full verification: повторить gates и CGO_ENABLED=1 go test -race -coun
 Fake/httptest вместо реального Telegram. Integration tests — отдельная временная PostgreSQL database/role, не рабочая БД; Redis только при необходимости и изолированно. Не читать .env, не запускать миграции на рабочей БД. Проверить isolation до запуска тестов; при неизвестной изоляции только статические проверки.
 
 ## Релизы
-0.1.0 — MVP integration parity; 1.0.0 — full SDK coverage. Не расширять MVP заранее. Не описывать будущий API как реализованный. Локальный контекст потребителей не переносить в tracked docs, fixtures, examples, tests, patches или сообщения коммитов; использовать нейтральные синтетические данные. Commit/push/tag/publish только по запросу.
+0.1.0 — MVP integration parity; 1.0.0 — pinned DefStudio functional parity. SDK-only extensions are separate; no duplicate SDK transport/models/routing. Не расширять MVP заранее. Не описывать будущий API как реализованный. Локальный контекст потребителей не переносить в tracked docs, fixtures, examples, tests, patches или сообщения коммитов; использовать нейтральные синтетические данные. Commit/push/tag/publish только по запросу.
 
 
 ## Privacy gate (обязательно перед каждым commit/push)

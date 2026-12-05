@@ -12,3 +12,5 @@ Go-first библиотека с fluent DX. Границы и сигнатуры
 Не вводить слои, интерфейсы и пакеты без реальной необходимости.
 
 Пакет самостоятельный: webhook URL предоставляет Go API, без PHP URL aliases, redirect/rewrite middleware и требований к импорту старых данных.
+
+M6 scope: DefStudio functional parity; Go SDK native models, handlers, middleware, polling and lifecycle where supported. Сохранять authenticated ingress и legacy Go contracts; не создавать параллельный dispatcher/HTTP transport. Upstream gaps фиксировать отдельно.

@@ -13,10 +13,10 @@
 ## v0.2.0 — Laravel Go compatibility update
 - [x] M6.0 Compatibility release: Laravel Go v0.2.0, адаптация writer context, регрессии MVP, документация и проверка независимой установки. Без расширения SDK scope.
 
-## v1.0.0 — полный адаптер go-telegram/bot
-- [ ] M6 Inventory: зафиксировать совместимую версию SDK; все exported client operations, handlers/update/lifecycle/config capabilities и ограничения. Каждая строка имеет adapter API, tests, docs, status.
-- [ ] M7 Typed/fluent API: media/files, message variants/edit/delete/forward/copy, replies/keyboards, chats/members/admin, inline, payments и всё остальное по фактической матрице SDK.
-- [ ] M8 Integration parity: update routing, lifecycle, polling/webhooks, options, upstream errors/context, advanced features. Tests/docs каждой строки; совместимость 0.2.x либо migration guide; учесть опубликованные 0.1.x.
-- [ ] M9 Release 1.0.0: ноль неподтверждённых/пропущенных SDK capabilities закреплённого scope, стабильный API, docs/examples, security/race/full gates, migration guide/changelog. Будущие версии SDK — отдельная работа.
+## v1.0.0 — функциональный паритет DefStudio Telegraph
+- [x] M6 Inventory: freeze SDK v1.31.1 и DefStudio v1.73.0; полные source inventories, функциональные группы, явные behavioral contracts и endpoint mapping, независимые inventory/coverage gates. SDK-only extras не обязательны для 1.0.
+- [ ] M7 Typed/fluent API: сообщения, клавиатуры, медиа, чаты, участники, топики, команды, polls/quiz, inline, payments, games, rich и business; native SDK types. См. docs/telegraph-parity.json.
+- [ ] M8 Integration parity: native SDK routing/lifecycle/options, webhooks/polling, storage, notifications, queue, fakes, CLI, framework integration; resolve upstream gaps manual polling/custom endpoint, сохранить Go API 0.2.x.
+- [ ] M9 Release 1.0.0: все обязательные PHP contracts подтверждены make parity; unresolved gaps только по явному согласованию; стабильный API, release gates, docs и migration guide. SDK-only extensions отдельным scope.
 
 Scope: самостоятельный адаптер Go SDK для Laravel Go. Обратная совместимость с PHP Telegraph (URL, импорт старых схем, старые callback payload) не требуется; compatibility между опубликованными версиями Go-пакета — отдельный контракт.

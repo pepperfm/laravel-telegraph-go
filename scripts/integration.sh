@@ -49,6 +49,10 @@ SQL
 export TELEGRAPH_TEST_CLUSTER="$root"
 export GOWORK=off
 export CGO_ENABLED=1
+if [ "${1:-}" = parity ]; then
+    python3 scripts/check-telegraph-parity.py --verify all --integration
+    exit 0
+fi
 if ! go test -tags=integration -race -count=1 -json -run '^TestPostgres' ./... >"$root/results.json"; then
     python3 - "$root/results.json" <<'PY'
 import json,sys
