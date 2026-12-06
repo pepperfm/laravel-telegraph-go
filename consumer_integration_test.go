@@ -3,6 +3,7 @@
 package telegraph_test
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"errors"
@@ -20,6 +21,7 @@ import (
 	telegraph "github.com/pepperfm/laravel-telegraph-go"
 	"go.laravel.com"
 	"go.laravel.com/config"
+	"go.laravel.com/console"
 	"go.laravel.com/db"
 	"go.laravel.com/db/postgres"
 	"go.laravel.com/laraveltest"
@@ -156,7 +158,16 @@ func TestConsumerIntegration(t *testing.T) {
 	cfg.App.BasePath = t.TempDir()
 	cfg.Database = config.Database{Connection: config.Connection{URL: consumerDB(t), MaxConnections: 8}}
 	cfg.Queue.Default = "sync"
-	options := laravel.Options{Env: config.NewEnv(nil), Config: cfg, Drivers: []db.Driver{postgres.Driver}, Packages: []laravel.Package{telegraph.New()}, NotificationChannels: []notification.Channel{channel}}
+	offline := telegraph.NewFakeTransport()
+	options := laravel.Options{
+		Env: config.NewEnv(nil), Config: cfg, Drivers: []db.Driver{postgres.Driver},
+		Packages: []laravel.Package{telegraph.NewWithQueue(telegraph.QueueOptions{Transport: offline})},
+		Register: func(r *laravel.Registrar) error {
+			r.NotificationChannels(channel)
+			r.Commands(telegraph.ConsoleCommands(offline)...)
+			return nil
+		},
+	}
 	// The disposable cluster is verified before any destructive fixture SQL.
 	app, err := laravel.New(options)
 	if err != nil {
@@ -408,6 +419,24 @@ func TestConsumerIntegration(t *testing.T) {
 	transport.wait.Store(false)
 	if err := notification.Queue(ctx, notice{telegraph.NotificationMessage{}}, to); !errors.Is(err, telegraph.ErrInvalidInput) || transport.calls.Load() != 13 {
 		t.Fatal("invalid notification queued")
+	}
+	// Verify the additional public opt-ins from this independent module.
+	if err := offline.Reply("sendMessage", 200, []byte(`{"ok":true,"result":{"message_id":42,"chat":{"id":123,"type":"private"},"date":1}}`)); err != nil {
+		t.Fatal(err)
+	}
+	request, err := telegraph.NewQueuedRequest(to.Route, telegraph.NotificationMessage{Text: "consumer fixture"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := request.Dispatch(ctx); err != nil || !offline.Sent("sendMessage", map[string]string{"chat_id": "123", "text": "consumer fixture"}) {
+		t.Fatal("public standalone job", err)
+	}
+	if err := offline.Reply("getWebhookInfo", 200, []byte(`{"ok":true,"result":{"url":"","has_custom_certificate":false,"pending_update_count":0}}`)); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	if err := app.Call(ctx, console.New(nil, &stdout, &stderr), "telegraph:debug-webhook", "-n", "--bot=1"); err != nil || !strings.Contains(stdout.String(), "configured: false") || len(offline.Requests()) != 2 {
+		t.Fatal("public console registration", err)
 	}
 	if _, err := db.Exec(ctx, "delete from telegraph_bots where id=?", b.ID); err != nil {
 		t.Fatal("fixture delete failed")

@@ -36,6 +36,11 @@ type responseParameters struct {
 // RoundTrip validates status and envelope before the SDK decodes its typed result.
 // Keep request serialization and result decoding in the SDK.
 func (h *checkedHTTP) RoundTrip(req *http.Request) (*http.Response, error) {
+	// Binary downloads share the response-shape guard but must stream with
+	// the file client's deadline, not the API envelope reader or diagnostics.
+	if req.Method == http.MethodGet {
+		return h.checkedTransportResponse(req, false)
+	}
 	timeout := h.apiTimeout
 	if req.Method == http.MethodPost && strings.HasSuffix(req.URL.Path, "/getUpdates") {
 		timeout = h.pollingTimeout
@@ -59,16 +64,49 @@ func (h *checkedHTTP) RoundTrip(req *http.Request) (*http.Response, error) {
 	return resp, err
 }
 
+// checkedTransportResponse validates a custom transport's response shape
+// before net/http or the JSON reader takes ownership of the body.
+func (h *checkedHTTP) checkedTransportResponse(req *http.Request, unknown bool) (*http.Response, error) {
+	resp, err := h.transport.RoundTrip(req)
+	if err != nil {
+		// A broken custom transport may return both a response and an error.
+		// The error wins, but the response body remains our responsibility.
+		if resp != nil && !nilIO(resp.Body) {
+			err = errors.Join(err, resp.Body.Close())
+		}
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			return nil, canceledDelivery(err, unknown)
+		}
+		return nil, &DeliveryError{Kind: TransportError, Unknown: unknown}
+	}
+	// RoundTripper is application-owned. Reject malformed responses instead
+	// of dereferencing a nil or typed-nil body before net/http can check it.
+	if resp == nil {
+		return nil, &DeliveryError{Kind: ProtocolError, Unknown: unknown}
+	}
+	if nilIO(resp.Body) {
+		return nil, &DeliveryError{Kind: ProtocolError, HTTPStatus: resp.StatusCode, Unknown: unknown}
+	}
+	if resp.StatusCode < 200 || resp.StatusCode > 599 {
+		// The status is already malformed; close without reading the body.
+		if closeErr := resp.Body.Close(); closeErr != nil {
+			if errors.Is(closeErr, context.Canceled) || errors.Is(closeErr, context.DeadlineExceeded) {
+				return nil, canceledDelivery(closeErr, unknown)
+			}
+			return nil, &DeliveryError{Kind: TransportError, HTTPStatus: resp.StatusCode, Unknown: unknown}
+		}
+		return nil, &DeliveryError{Kind: ProtocolError, HTTPStatus: resp.StatusCode, Unknown: unknown}
+	}
+	return resp, nil
+}
+
 func (h *checkedHTTP) checkResponse(req *http.Request) (*http.Response, error) {
 	// A POST must not be replayed by redirect or transport recovery.
 	req = req.Clone(req.Context())
 	req.GetBody = nil
-	resp, err := h.transport.RoundTrip(req)
+	resp, err := h.checkedTransportResponse(req, true)
 	if err != nil {
-		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-			return nil, canceledDelivery(err, true)
-		}
-		return nil, &DeliveryError{Kind: TransportError, Unknown: true}
+		return nil, err
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1))
 	closeErr := resp.Body.Close()

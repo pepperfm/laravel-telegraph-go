@@ -15,3 +15,6 @@ func registerNotificationParity(*testing.T) {}
 
 // Console workflows require an isolated database.
 func registerConsoleParity(*testing.T) {}
+
+// Native package composition requires an isolated database.
+func registerLaravelParity(*testing.T) {}

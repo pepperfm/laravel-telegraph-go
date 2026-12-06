@@ -196,6 +196,8 @@ func TestParity(t *testing.T) {
 	registerNotificationParity(t)
 	t.Run("offline-fakes", parityOfflineFakes)
 	registerConsoleParity(t)
+	t.Run("error-contract", parityErrorContract)
+	registerLaravelParity(t)
 }
 
 func paritySendMessage(t *testing.T) {

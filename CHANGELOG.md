@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- M8.11–12: verify typed error/diagnostics contracts, guard malformed API and binary transport responses, validate native registration and exercise all opt-ins in one application and independent consumer.
+
 - M8 fake/console review: require canonical decimal bot IDs and preserve nested download paths in offline SDK capture.
 
 - M8.9–10: opt-in offline SDK fake with bounded, redacted request capture and file assertions; native Laravel console workflows for explicit bot/chat and webhook management.

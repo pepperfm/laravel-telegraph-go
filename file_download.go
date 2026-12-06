@@ -106,6 +106,11 @@ func (c *Client) downloadBinary(ctx context.Context, file *models.File, dst io.W
 	}
 	resp, doErr := c.fileHTTP.Do(req)
 	if doErr != nil {
+		// The shared response guard returns only safe DeliveryError values.
+		var delivery *DeliveryError
+		if errors.As(doErr, &delivery) {
+			return 0, delivery
+		}
 		return 0, fileIOError(doErr, 0)
 	}
 	defer func() {

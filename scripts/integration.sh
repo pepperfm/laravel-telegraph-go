@@ -76,7 +76,7 @@ PY
 fi
 python3 - "$root/results.json" <<'PY'
 import json,sys
-required={"TestPostgresFresh","TestPostgresAdoption","TestPostgresInvalidSchema","TestPostgresTransactionRollback","TestPostgresConcurrentCreate","TestPostgresFailure","TestPostgresSchemaDrift","TestPostgresSequenceAdoption","TestPostgresWriterReads","TestPostgresUnsupportedConstraints","TestPostgresExactIdentifiers","TestPostgresWebhook","TestPostgresPersistenceParity","TestPostgresScopedStorage","TestPostgresNotificationParity","TestPostgresQueueParity","TestPostgresNotificationCancellation","TestPostgresConsoleParity"}
+required={"TestPostgresFresh","TestPostgresAdoption","TestPostgresInvalidSchema","TestPostgresTransactionRollback","TestPostgresConcurrentCreate","TestPostgresFailure","TestPostgresSchemaDrift","TestPostgresSequenceAdoption","TestPostgresWriterReads","TestPostgresUnsupportedConstraints","TestPostgresExactIdentifiers","TestPostgresWebhook","TestPostgresPersistenceParity","TestPostgresScopedStorage","TestPostgresNotificationParity","TestPostgresQueueParity","TestPostgresNotificationCancellation","TestPostgresConsoleParity","TestPostgresLaravelRegistration"}
 passed=set()
 for line in open(sys.argv[1]):
     event=json.loads(line)

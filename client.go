@@ -102,7 +102,7 @@ func newConfiguredClient(b Bot, options ClientOptions, proxy *url.URL) (*Client,
 	}
 	// Binary file GETs share the same underlying connection pool but not the
 	// JSON envelope validator. Both clients forbid redirects.
-	files := &http.Client{Transport: transport, Timeout: timeout, CheckRedirect: hc.CheckRedirect}
+	files := &http.Client{Transport: hc.Transport, Timeout: timeout, CheckRedirect: hc.CheckRedirect}
 	return &Client{sdk: sdk, botID: b.ID, http: hc, fileHTTP: files, endpoint: options.Endpoint, filesEndpoint: options.FilesEndpoint, allowedUpdates: options.AllowedUpdates, polling: polling}, nil
 }
 
