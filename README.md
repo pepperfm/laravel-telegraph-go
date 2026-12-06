@@ -12,7 +12,7 @@ Looking for the Rust adapter? See [Laravel Telegraph for Rust](https://github.co
 
 The v0.2.0 compatibility release targets Laravel Go v0.2.0 and retains the MVP integration scope: persistent bot/chat models,
 fluent messaging, inline keyboards, webhooks, deep links and native notifications.
-Functional parity with DefStudio Telegraph is planned for 1.0; additional SDK-only capabilities are separate. See [SDK inventory and parity scope](docs/sdk-inventory.md).
+Functional parity with DefStudio Telegraph is planned for 1.0; additional SDK-only capabilities are separate. See [SDK inventory and parity scope](docs/sdk-inventory.md). Native long polling is described in [Long polling](docs/polling.md).
 For the extended client configuration and typed webhook API, see [Client configuration](docs/foundation.md#client-configuration-m81) and [Webhooks](docs/webhooks.md).
 
 | Component | Required / tested |

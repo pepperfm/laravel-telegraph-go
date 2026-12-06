@@ -190,6 +190,7 @@ func TestParity(t *testing.T) {
 	t.Run("webhook-ingress", parityWebhookIngress)
 	t.Run("webhook-routing", parityWebhookRouting)
 	t.Run("typed-updates", parityTypedUpdates)
+	t.Run("polling-lifecycle", parityPollingLifecycle)
 }
 
 func paritySendMessage(t *testing.T) {

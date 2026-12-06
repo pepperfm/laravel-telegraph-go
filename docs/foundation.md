@@ -57,7 +57,7 @@ unintended short polling after the SDK rounds to whole seconds. Telegram's
 getUpdates timeout is one second less (in whole seconds), and the HTTP
 polling deadline includes additional network slack. Normal API calls and file
 downloads retain the ordinary API deadline; all operations honor caller context.
-Polling lifecycle is a separate M8.3 task; configuration alone does not start it.
+Configuration alone does not start polling. See [Long polling](polling.md).
 AllowedUpdates is snapshotted. Diagnostics receives only HTTP status, safe
 error kind and API code from the envelope check, synchronously; callbacks must
 be concurrency-safe. Raw SDK debug, tokens, bodies and URLs are not emitted.

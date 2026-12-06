@@ -35,3 +35,21 @@ func ExampleWebhook_RegisterUpdate() {
 	}
 	_ = register
 }
+
+func ExampleWebhook_StartPolling() {
+	run := func(ctx context.Context, botID int64, secret string, handler telegraph.UpdateHandler) error {
+		router, err := telegraph.NewWebhookWithOptions(
+			telegraph.WebhookConfig{BotID: botID, Secret: secret},
+			telegraph.WebhookOptions{Client: telegraph.ClientOptions{
+				PollTimeout:    30 * time.Second,
+				AllowedUpdates: []string{models.AllowedUpdateMessage, models.AllowedUpdateCallbackQuery},
+			}},
+			telegraph.Command("start", handler),
+		)
+		if err != nil {
+			return err
+		}
+		return router.StartPolling(ctx)
+	}
+	_ = run
+}

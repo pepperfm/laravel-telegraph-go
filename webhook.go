@@ -61,6 +61,7 @@ type Webhook struct {
 	policy            UpdateHandler
 	commands, actions map[string]UpdateHandler
 	typed             *updateRoutes
+	polling           *atomic.Bool
 	middlewares       []UpdateMiddleware
 	openStore         func(context.Context) (webhookStore, error)
 	newClient         func(Bot, time.Duration) (*Client, error)
@@ -109,7 +110,7 @@ func NewWebhookWithOptions(cfg WebhookConfig, options WebhookOptions, handlers .
 		}
 	}
 	w := &Webhook{botID: cfg.BotID, secret: sha256.Sum256([]byte(cfg.Secret)), username: cfg.Username, timeout: cfg.Timeout, policy: cfg.Policy,
-		commands: make(map[string]UpdateHandler), actions: make(map[string]UpdateHandler), typed: &updateRoutes{},
+		commands: make(map[string]UpdateHandler), actions: make(map[string]UpdateHandler), typed: &updateRoutes{}, polling: &atomic.Bool{},
 		middlewares: slices.Clone(options.Middlewares),
 		openStore:   func(ctx context.Context) (webhookStore, error) { return NewStore(ctx, db.From(ctx)) },
 		newClient:   func(b Bot, _ time.Duration) (*Client, error) { return newConfiguredClient(b, clientOptions, proxy) },
@@ -230,28 +231,17 @@ func (w *Webhook) serve(r *http.Request) int {
 	if err != nil {
 		return http.StatusBadRequest
 	}
-	return w.dispatchUpdate(ctx, u, routes)
+	return w.dispatchUpdate(ctx, u, routes, nil)
 }
 
 // dispatchUpdate is the common synchronous, bot-bound dispatch path.
 // HTTP ingress authenticates and decodes before calling it.
-func (w *Webhook) dispatchUpdate(ctx context.Context, u *models.Update, routes []updateRoute) int {
-	// Resolve the configured bot, not an ID supplied by the update or token prefix.
-	store, err := w.openStore(ctx)
-	if err != nil {
-		return webhookFailure(ctx, err)
+func (w *Webhook) dispatchUpdate(ctx context.Context, u *models.Update, routes []updateRoute, run *pollingRun) int {
+	store, b, status := w.resolveBot(ctx)
+	if status != http.StatusOK {
+		return status
 	}
-	if store == nil {
-		return http.StatusInternalServerError
-	}
-	b, err := store.FindBot(ctx, w.botID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return http.StatusForbidden
-	}
-	if err != nil {
-		return webhookFailure(ctx, err)
-	}
-	if b.ID != w.botID || !tokenPattern.MatchString(b.Token) {
+	if run != nil && (run.bot.ID != b.ID || run.bot.Token != b.Token) {
 		return http.StatusForbidden
 	}
 	if u == nil {
@@ -279,11 +269,16 @@ func (w *Webhook) dispatchUpdate(ctx context.Context, u *models.Update, routes [
 			return webhookFailure(ctx, err)
 		}
 	}
-	client, err := w.newClient(b, w.timeout)
-	if err != nil || client == nil {
-		return http.StatusInternalServerError
+	var client *Client
+	if run != nil {
+		client = run.client
+	} else {
+		client, err = w.newClient(b, w.timeout)
+		if err != nil || client == nil {
+			return http.StatusInternalServerError
+		}
+		defer client.CloseIdleConnections()
 	}
-	defer client.CloseIdleConnections()
 	event.Client = client
 	if ctx.Err() != nil {
 		return http.StatusServiceUnavailable
@@ -303,6 +298,29 @@ func (w *Webhook) dispatchUpdate(ctx context.Context, u *models.Update, routes [
 		return http.StatusServiceUnavailable
 	}
 	return http.StatusOK
+}
+
+// Resolve bot identity from the caller's Laravel application context.
+func (w *Webhook) resolveBot(ctx context.Context) (webhookStore, Bot, int) {
+	// Resolve the configured bot, not an ID supplied by the update or token prefix.
+	store, err := w.openStore(ctx)
+	if err != nil {
+		return nil, Bot{}, webhookFailure(ctx, err)
+	}
+	if store == nil {
+		return nil, Bot{}, http.StatusInternalServerError
+	}
+	b, err := store.FindBot(ctx, w.botID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, Bot{}, http.StatusForbidden
+	}
+	if err != nil {
+		return nil, Bot{}, webhookFailure(ctx, err)
+	}
+	if b.ID != w.botID || !tokenPattern.MatchString(b.Token) {
+		return nil, Bot{}, http.StatusForbidden
+	}
+	return store, b, http.StatusOK
 }
 
 func (w *Webhook) handle(ctx context.Context, event UpdateContext, handler UpdateHandler) error {

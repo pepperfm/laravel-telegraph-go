@@ -22,6 +22,7 @@ type Client struct {
 	filesEndpoint  string
 	botID          int64
 	allowedUpdates bot.AllowedUpdates
+	polling        *pollingState
 }
 
 const telegramEndpoint = "https://api.telegram.org"
@@ -92,15 +93,17 @@ func newConfiguredClient(b Bot, options ClientOptions, proxy *url.URL) (*Client,
 	hc := &http.Client{Transport: &checkedHTTP{transport: transport, diagnostics: options.Diagnostics, apiTimeout: timeout, pollingTimeout: options.PollTimeout + time.Second}, Timeout: timeout,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	sdkHTTP := &http.Client{Transport: hc.Transport, Timeout: max(timeout, options.PollTimeout+time.Second), CheckRedirect: hc.CheckRedirect}
+	polling := &pollingState{}
 	sdk, err := bot.New(b.Token, bot.WithSkipGetMe(), bot.WithServerURL(options.Endpoint),
-		bot.WithHTTPClient(options.PollTimeout, sdkHTTP), bot.WithAllowedUpdates(options.AllowedUpdates), bot.WithErrorsHandler(func(error) {}))
+		bot.WithHTTPClient(options.PollTimeout, sdkHTTP), bot.WithAllowedUpdates(options.AllowedUpdates), bot.WithInitialOffset(options.LastUpdateID),
+		bot.WithWorkers(1), bot.WithNotAsyncHandlers(), bot.WithDefaultHandler(polling.handle), bot.WithErrorsHandler(polling.report))
 	if err != nil {
 		return nil, invalidDelivery()
 	}
 	// Binary file GETs share the same underlying connection pool but not the
 	// JSON envelope validator. Both clients forbid redirects.
 	files := &http.Client{Transport: transport, Timeout: timeout, CheckRedirect: hc.CheckRedirect}
-	return &Client{sdk: sdk, botID: b.ID, http: hc, fileHTTP: files, endpoint: options.Endpoint, filesEndpoint: options.FilesEndpoint, allowedUpdates: options.AllowedUpdates}, nil
+	return &Client{sdk: sdk, botID: b.ID, http: hc, fileHTTP: files, endpoint: options.Endpoint, filesEndpoint: options.FilesEndpoint, allowedUpdates: options.AllowedUpdates, polling: polling}, nil
 }
 
 // Initialize explicitly verifies the token with GetMe using the caller's context

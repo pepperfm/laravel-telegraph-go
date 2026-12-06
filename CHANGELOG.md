@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- M8 polling safety: require decoder agreement, preserve unknown update no-op behavior and startup context error identity.
+
+- M8.3: native long-polling lifecycle, safe terminal errors, cancellation, initial checkpoint and bounded batch validation. One-shot polling and custom API requests remain upstream gaps.
+
 - M8 poll safety: validate required poll fields, options and counters in updates and embedded messages; distinguish omitted vote selections from retractions and preserve native persistent option IDs. Share core poll validation with SendPoll.
 
 - M8 webhook safety: reject incomplete typed updates and malformed reaction variants; preserve explicit zero values and legacy ignored updates. Reject polling budgets below two seconds and reuse GetMe for explicit initialization.

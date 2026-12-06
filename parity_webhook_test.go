@@ -396,6 +396,9 @@ func parityTypedUpdates(t *testing.T) {
 
 func checkTypedFixture(t *testing.T, body string, check func(*models.Update) bool) {
 	t.Helper()
+	if !validPollingBatch([]byte(`[{"update_id":9007199254740993,` + body + ` }]`)) {
+		t.Fatal("valid native update rejected by polling decoder agreement")
+	}
 	w, store := webhookFixture(t, WebhookConfig{})
 	var calls int
 	err := w.RegisterUpdate("typed", func(*models.Update) bool { return true }, func(_ context.Context, e UpdateContext) error {

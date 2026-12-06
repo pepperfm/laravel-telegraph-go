@@ -24,7 +24,9 @@ type ClientOptions struct {
 	Timeout        time.Duration
 	ConnectTimeout time.Duration
 	// PollTimeout is the SDK polling budget; zero selects DefaultPollTimeout; nonzero values must be at least two seconds.
-	PollTimeout    time.Duration
+	PollTimeout time.Duration
+	// LastUpdateID is the last acknowledged update; the SDK starts at ID+1.
+	LastUpdateID   int64
 	AllowedUpdates bot.AllowedUpdates
 	Transport      http.RoundTripper      `json:"-"`
 	Diagnostics    func(ClientDiagnostic) `json:"-"`
@@ -99,7 +101,7 @@ func (o ClientOptions) normalized() (ClientOptions, *url.URL, error) {
 	if o.FilesEndpoint != "" {
 		filesEndpoint, filesOK = clientEndpoint(o.FilesEndpoint)
 	}
-	if !ok || !filesOK || o.Timeout < 0 || o.ConnectTimeout < 0 || !validAllowedUpdates(o.AllowedUpdates) ||
+	if !ok || !filesOK || o.LastUpdateID < 0 || o.LastUpdateID == 1<<63-1 || o.Timeout < 0 || o.ConnectTimeout < 0 || !validAllowedUpdates(o.AllowedUpdates) ||
 		(o.Transport != nil && (nilIO(o.Transport) || o.ProxyURL != "" || o.ConnectTimeout != 0)) {
 		return ClientOptions{}, nil, invalidDelivery()
 	}

@@ -116,6 +116,9 @@ func (h *checkedHTTP) checkResponse(req *http.Request) (*http.Response, error) {
 	if status < 200 || status >= 300 {
 		return nil, &DeliveryError{Kind: HTTPError, HTTPStatus: status, Unknown: true}
 	}
+	if req.Method == http.MethodPost && strings.HasSuffix(req.URL.Path, "/getUpdates") && !validPollingBatch(env.Result) {
+		return nil, &DeliveryError{Kind: ProtocolError, HTTPStatus: status, Unknown: true}
+	}
 	if strings.HasSuffix(req.URL.Path, "/getWebhookInfo") && !validWebhookInfoResult(env.Result) {
 		return nil, &DeliveryError{Kind: ProtocolError, HTTPStatus: status, Unknown: true}
 	}
