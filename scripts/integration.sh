@@ -49,10 +49,21 @@ SQL
 export TELEGRAPH_TEST_CLUSTER="$root"
 export GOWORK=off
 export CGO_ENABLED=1
-if [ "${1:-}" = parity ]; then
-    python3 scripts/check-telegraph-parity.py --verify all --integration
-    exit 0
-fi
+case "${1:-}" in
+    parity)
+        python3 scripts/check-telegraph-parity.py --verify all --integration
+        exit 0 ;;
+    parity-m8)
+        python3 scripts/check-telegraph-parity.py --verify M8 --integration
+        exit 0 ;;
+    parity-report-m8)
+        python3 scripts/check-telegraph-parity.py --report M8 --integration
+        exit 0 ;;
+    "") ;;
+    *)
+        echo "unknown integration runner mode" >&2
+        exit 2 ;;
+esac
 if ! go test -tags=integration -race -count=1 -json -run '^TestPostgres' ./... >"$root/results.json"; then
     python3 - "$root/results.json" <<'PY'
 import json,sys

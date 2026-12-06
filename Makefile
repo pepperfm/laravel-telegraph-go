@@ -1,4 +1,4 @@
-.PHONY: check test verify format build vet lint race vuln modules integration inventory parity-m7 parity
+.PHONY: check test verify format build vet lint race vuln modules integration inventory parity-m7 parity-m8 parity-report-m8 parity
 
 export GOWORK := off
 
@@ -51,6 +51,12 @@ inventory:
 
 parity-m7: inventory
 	python3 scripts/check-telegraph-parity.py --verify M7
+
+parity-m8: inventory
+	./scripts/integration.sh parity-m8
+
+parity-report-m8: inventory
+	./scripts/integration.sh parity-report-m8
 
 parity: inventory
 	./scripts/integration.sh parity

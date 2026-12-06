@@ -64,9 +64,24 @@ func validPollParams(p bot.SendPollParams) bool {
 	}
 }
 
-func validPollResult(poll *models.Poll, p bot.SendPollParams) bool {
+// validPollContent checks the shared essential native poll payload, independent
+// of the options supplied when sending or the origin of an incoming update.
+func validPollContent(poll *models.Poll) bool {
 	if poll == nil || !validMessageText(poll.ID) || !validBoundedText(poll.Question, 1, 300) ||
-		len(poll.Options) != len(p.Options) || poll.TotalVoterCount < 0 || poll.IsClosed != p.IsClosed ||
+		len(poll.Options) == 0 || poll.TotalVoterCount < 0 ||
+		(poll.Type != "regular" && poll.Type != "quiz") {
+		return false
+	}
+	for _, option := range poll.Options {
+		if !validBoundedText(option.Text, 1, 100) || option.VoterCount < 0 {
+			return false
+		}
+	}
+	return true
+}
+
+func validPollResult(poll *models.Poll, p bot.SendPollParams) bool {
+	if !validPollContent(poll) || len(poll.Options) != len(p.Options) || poll.IsClosed != p.IsClosed ||
 		poll.AllowsMultipleAnswers != p.AllowsMultipleAnswers {
 		return false
 	}
@@ -94,8 +109,7 @@ func validPollResult(poll *models.Poll, p bot.SendPollParams) bool {
 		// With a parse mode, Telegram returns parsed text rather than markup.
 		// Explicit entities do not change the supplied text.
 		requested := p.Options[i]
-		if !validBoundedText(option.Text, 1, 100) || option.VoterCount < 0 ||
-			(requested.TextParseMode == "" && option.Text != requested.Text) {
+		if requested.TextParseMode == "" && option.Text != requested.Text {
 			return false
 		}
 	}

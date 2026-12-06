@@ -87,9 +87,18 @@ func (c *Client) downloadBinary(ctx context.Context, file *models.File, dst io.W
 	base, baseErr := url.Parse(c.endpoint)
 	link, linkErr := url.Parse(c.sdk.FileDownloadLink(file))
 	if baseErr != nil || linkErr != nil || link.Scheme != base.Scheme || link.Host != base.Host ||
-		link.User != nil || link.RawQuery != "" || link.Fragment != "" ||
-		!strings.HasPrefix(link.Path, base.Path+"/file/bot") || !strings.HasSuffix(link.Path, "/"+file.FilePath) {
+		link.User != nil || link.Opaque != "" || link.RawPath != "" || link.RawQuery != "" || link.ForceQuery || link.Fragment != "" ||
+		link.Path != base.Path+"/file/bot"+c.sdk.Token()+"/"+file.FilePath {
 		return 0, fileProtocolError(0)
+	}
+	if c.filesEndpoint != "" && c.filesEndpoint != c.endpoint {
+		files, parseErr := url.Parse(c.filesEndpoint)
+		if parseErr != nil {
+			return 0, fileProtocolError(0)
+		}
+		// Rebase only the already verified SDK path onto trusted operator config.
+		link.Scheme, link.Host = files.Scheme, files.Host
+		link.Path = files.Path + strings.TrimPrefix(link.Path, base.Path)
 	}
 	req, reqErr := http.NewRequestWithContext(ctx, http.MethodGet, link.String(), nil)
 	if reqErr != nil {

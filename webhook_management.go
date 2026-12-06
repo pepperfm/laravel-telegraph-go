@@ -7,6 +7,7 @@ import (
 	"net/netip"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/go-telegram/bot"
@@ -39,18 +40,48 @@ func validWebhookURL(target string) bool {
 	}
 }
 
-// RegisterWebhook registers the MVP update types and a separate webhook secret.
+// WebhookRegistrationOptions controls Telegram's webhook subscription.
+// A nil AllowedUpdates uses the client default, or message and callback_query
+// when no client default was supplied. An empty non-nil slice sends [].
+type WebhookRegistrationOptions struct {
+	MaxConnections     int
+	AllowedUpdates     []string
+	DropPendingUpdates bool
+}
+
+// RegisterWebhook registers the legacy update types and a separate webhook secret.
 // Pending updates are retained unless dropPending is explicitly true.
 func (c *Client) RegisterWebhook(ctx context.Context, target, secret string, dropPending bool) error {
+	return c.RegisterWebhookWithOptions(ctx, target, secret, WebhookRegistrationOptions{
+		AllowedUpdates:     []string{models.AllowedUpdateMessage, models.AllowedUpdateCallbackQuery},
+		DropPendingUpdates: dropPending,
+	})
+}
+
+// RegisterWebhookWithOptions sets a webhook for this client's canonical bot
+// route. MaxConnections is optional (zero) or in Telegram's public range [1,100].
+func (c *Client) RegisterWebhookWithOptions(ctx context.Context, target, secret string, options WebhookRegistrationOptions) error {
 	if err := c.ready(ctx); err != nil {
 		return err
 	}
 	u, err := url.Parse(target)
-	if err != nil || c.botID <= 0 || !validWebhookURL(target) || u.EscapedPath() != webhookPath(c.botID) || !validWebhookSecret(secret) {
+	if err != nil || c.botID <= 0 || !validWebhookURL(target) || u.EscapedPath() != webhookPath(c.botID) ||
+		!validWebhookSecret(secret) || options.MaxConnections < 0 || options.MaxConnections > 100 {
+		return invalidDelivery()
+	}
+	updates := options.AllowedUpdates
+	if updates == nil {
+		updates = c.allowedUpdates
+	}
+	if updates == nil {
+		updates = []string{models.AllowedUpdateMessage, models.AllowedUpdateCallbackQuery}
+	}
+	if !validAllowedUpdates(updates) {
 		return invalidDelivery()
 	}
 	ok, err := c.sdk.SetWebhook(ctx, &bot.SetWebhookParams{
-		URL: target, SecretToken: secret, AllowedUpdates: []string{models.AllowedUpdateMessage, models.AllowedUpdateCallbackQuery}, DropPendingUpdates: dropPending,
+		URL: target, SecretToken: secret, AllowedUpdates: slices.Clone(updates), MaxConnections: options.MaxConnections,
+		DropPendingUpdates: options.DropPendingUpdates,
 	})
 	if err != nil {
 		return safeDelivery(err)

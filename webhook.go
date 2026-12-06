@@ -9,8 +9,12 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"slices"
 	"strconv"
+	"sync/atomic"
 	"time"
+
+	"github.com/go-telegram/bot/models"
 
 	"go.laravel.com/config"
 	"go.laravel.com/db"
@@ -47,7 +51,7 @@ type webhookStore interface {
 	FirstOrCreateChat(context.Context, int64, string, *string) (Chat, bool, error)
 }
 
-// Webhook is an immutable bot-bound synchronous HTTP handler. Register its
+// Webhook is a bot-bound synchronous HTTP handler. Register its
 // Routes in Laravel's Bare routes.
 type Webhook struct {
 	botID             int64
@@ -56,6 +60,8 @@ type Webhook struct {
 	timeout           time.Duration
 	policy            UpdateHandler
 	commands, actions map[string]UpdateHandler
+	typed             *updateRoutes
+	middlewares       []UpdateMiddleware
 	openStore         func(context.Context) (webhookStore, error)
 	newClient         func(Bot, time.Duration) (*Client, error)
 }
@@ -65,16 +71,49 @@ var _ http.Handler = (*Webhook)(nil)
 // NewWebhook validates configuration and builds the explicit handler registry.
 // It does not open a database or call Telegram at construction time.
 func NewWebhook(cfg WebhookConfig, handlers ...Registration) (*Webhook, error) {
+	return NewWebhookWithOptions(cfg, WebhookOptions{}, handlers...)
+}
+
+// WebhookOptions configures the event client and middleware. When its timeout
+// is zero, Client inherits the webhook timeout. Middlewares run in order.
+type WebhookOptions struct {
+	Client      ClientOptions
+	Middlewares []UpdateMiddleware `json:"-"`
+}
+
+// NewWebhookWithOptions constructs a webhook without opening a store or
+// contacting Telegram. Supply the transport in only one configuration.
+func NewWebhookWithOptions(cfg WebhookConfig, options WebhookOptions, handlers ...Registration) (*Webhook, error) {
 	if cfg.BotID <= 0 || !validWebhookSecret(cfg.Secret) || cfg.Timeout < 0 || (cfg.Username != "" && !usernamePattern.MatchString(cfg.Username)) {
 		return nil, ErrInvalidInput
 	}
 	if cfg.Timeout == 0 {
 		cfg.Timeout = DefaultWebhookTimeout
 	}
-	transport := cfg.Transport
+	if cfg.Transport != nil {
+		if options.Client.Transport != nil {
+			return nil, ErrInvalidInput
+		}
+		options.Client.Transport = cfg.Transport
+	}
+	if options.Client.Timeout == 0 {
+		options.Client.Timeout = cfg.Timeout
+	}
+	clientOptions, proxy, err := options.Client.normalized()
+	if err != nil {
+		return nil, err
+	}
+	for _, middleware := range options.Middlewares {
+		if middleware == nil {
+			return nil, ErrInvalidInput
+		}
+	}
 	w := &Webhook{botID: cfg.BotID, secret: sha256.Sum256([]byte(cfg.Secret)), username: cfg.Username, timeout: cfg.Timeout, policy: cfg.Policy,
-		commands: make(map[string]UpdateHandler), actions: make(map[string]UpdateHandler),
-		openStore: func(ctx context.Context) (webhookStore, error) { return NewStore(ctx, db.From(ctx)) }, newClient: func(b Bot, timeout time.Duration) (*Client, error) { return clientWithTransport(b, timeout, transport) }}
+		commands: make(map[string]UpdateHandler), actions: make(map[string]UpdateHandler), typed: &updateRoutes{},
+		middlewares: slices.Clone(options.Middlewares),
+		openStore:   func(ctx context.Context) (webhookStore, error) { return NewStore(ctx, db.From(ctx)) },
+		newClient:   func(b Bot, _ time.Duration) (*Client, error) { return newConfiguredClient(b, clientOptions, proxy) },
+	}
 	for _, r := range handlers {
 		if !validRegistration(r) {
 			return nil, ErrInvalidInput
@@ -186,10 +225,17 @@ func (w *Webhook) serve(r *http.Request) int {
 	if len(body) > MaxWebhookBodyBytes {
 		return http.StatusRequestEntityTooLarge
 	}
-	u, err := decodeWebhookUpdate(body)
+	routes := w.typed.snapshot()
+	u, err := decodeWebhookUpdate(body, len(routes) != 0)
 	if err != nil {
 		return http.StatusBadRequest
 	}
+	return w.dispatchUpdate(ctx, u, routes)
+}
+
+// dispatchUpdate is the common synchronous, bot-bound dispatch path.
+// HTTP ingress authenticates and decodes before calling it.
+func (w *Webhook) dispatchUpdate(ctx context.Context, u *models.Update, routes []updateRoute) int {
 	// Resolve the configured bot, not an ID supplied by the update or token prefix.
 	store, err := w.openStore(ctx)
 	if err != nil {
@@ -208,12 +254,21 @@ func (w *Webhook) serve(r *http.Request) int {
 	if b.ID != w.botID || !tokenPattern.MatchString(b.Token) {
 		return http.StatusForbidden
 	}
+	if u == nil {
+		return http.StatusOK
+	}
 	event, handler, err := w.selectHandler(u)
 	if err != nil {
 		return http.StatusBadRequest
 	}
 	if handler == nil {
-		return http.StatusOK
+		handler, err = matchTyped(&event, routes)
+		if err != nil {
+			return http.StatusBadRequest
+		}
+		if handler == nil {
+			return http.StatusOK
+		}
 	}
 	event.Bot, event.store = b, store
 	if event.Chat != nil {
@@ -241,13 +296,30 @@ func (w *Webhook) serve(r *http.Request) int {
 	if ctx.Err() != nil {
 		return http.StatusServiceUnavailable
 	}
-	if err := handler(ctx, event); err != nil {
+	if err := w.handle(ctx, event, handler); err != nil {
 		return webhookFailure(ctx, err)
 	}
 	if ctx.Err() != nil {
 		return http.StatusServiceUnavailable
 	}
 	return http.StatusOK
+}
+
+func (w *Webhook) handle(ctx context.Context, event UpdateContext, handler UpdateHandler) error {
+	for i := len(w.middlewares) - 1; i >= 0; i-- {
+		middleware, next := w.middlewares[i], handler
+		handler = func(ctx context.Context, event UpdateContext) error {
+			var state atomic.Int32
+			defer state.CompareAndSwap(0, 2)
+			return middleware(ctx, event, func(ctx context.Context, event UpdateContext) error {
+				if !state.CompareAndSwap(0, 1) {
+					return ErrInvalidInput
+				}
+				return next(ctx, event)
+			})
+		}
+	}
+	return handler(ctx, event)
 }
 
 func webhookFailure(ctx context.Context, err error) int {

@@ -9,11 +9,17 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 )
 
 const maxResponseBytes = 2 << 20
 
-type checkedHTTP struct{ transport http.RoundTripper }
+type checkedHTTP struct {
+	transport      http.RoundTripper
+	diagnostics    func(ClientDiagnostic)
+	apiTimeout     time.Duration
+	pollingTimeout time.Duration
+}
 
 type responseEnvelope struct {
 	OK         *bool          `json:"ok"`
@@ -30,6 +36,30 @@ type responseParameters struct {
 // RoundTrip validates status and envelope before the SDK decodes its typed result.
 // Keep request serialization and result decoding in the SDK.
 func (h *checkedHTTP) RoundTrip(req *http.Request) (*http.Response, error) {
+	timeout := h.apiTimeout
+	if req.Method == http.MethodPost && strings.HasSuffix(req.URL.Path, "/getUpdates") {
+		timeout = h.pollingTimeout
+	}
+	if timeout > 0 {
+		ctx, cancel := context.WithTimeout(req.Context(), timeout)
+		defer cancel()
+		req = req.Clone(ctx)
+	}
+	resp, err := h.checkResponse(req)
+	if h.diagnostics != nil {
+		var event ClientDiagnostic
+		var delivery *DeliveryError
+		if errors.As(err, &delivery) {
+			event = ClientDiagnostic{HTTPStatus: delivery.HTTPStatus, Kind: delivery.Kind, APICode: delivery.Code}
+		} else if resp != nil {
+			event.HTTPStatus = resp.StatusCode
+		}
+		h.diagnostics(event)
+	}
+	return resp, err
+}
+
+func (h *checkedHTTP) checkResponse(req *http.Request) (*http.Response, error) {
 	// A POST must not be replayed by redirect or transport recovery.
 	req = req.Clone(req.Context())
 	req.GetBody = nil

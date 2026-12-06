@@ -141,9 +141,9 @@ def check(data, sdk, source=None):
     return contracts, features, required_sdk
 
 
-def verify_events(events, required):
-    """Only exact, executed, passing contract subtests count; skip is failure."""
-    started, passed, rejected = set(), set(), set()
+def contract_events(events, required):
+    """Classify exact contract execution and descendant failures/skips."""
+    started, passed, failed, skipped = set(), set(), set(), set()
     parent_passed = False
     for event in events:
         if event.get("Package") != PACKAGE:
@@ -152,6 +152,7 @@ def verify_events(events, required):
         if name == "TestParity" and action == "pass":
             parent_passed = True
         if action in {"skip", "fail"} and name:
+            rejected = failed if action == "fail" else skipped
             rejected.update(
                 contract for contract in required
                 if name == contract or name.startswith(contract + "/")
@@ -162,36 +163,65 @@ def verify_events(events, required):
             started.add(name)
         elif action == "pass":
             passed.add(name)
-    missing = required - (started & passed - rejected)
+    statuses = {}
+    for name in sorted(required):
+        if name in failed:
+            statuses[name] = "FAIL"
+        elif name in skipped:
+            statuses[name] = "SKIP"
+        elif name in started and name in passed:
+            statuses[name] = "PASS"
+        else:
+            statuses[name] = "MISSING"
+    return statuses, parent_passed
+
+
+def verify_events(events, required):
+    """Only exact, executed, passing contract subtests count; skip is failure."""
+    statuses, parent_passed = contract_events(events, required)
+    missing = sum(status != "PASS" for status in statuses.values())
     if missing or not parent_passed:
-        raise ValueError(f"behavioral coverage incomplete: {len(missing)}/{len(required)} missing/failed/skipped")
+        raise ValueError(f"behavioral coverage incomplete: {missing}/{len(required)} missing/failed/skipped")
     return len(required)
 
 
-def verify(contracts, features, milestone, integration=False):
+def verify(contracts, features, milestone, integration=False, report=False):
     required = {r["test"] for r in contracts.values() if milestone == "all" or features[r["feature"]]["owner"] == milestone}
     args = ["go", "test", "-mod=readonly", "-count=1", "-json", "-run", "^TestParity$"]
     if integration:
         args += ["-tags=integration", "-race"]
     args.append(".")
     result = subprocess.run(args, capture_output=True, text=True, check=False)
+    events = [json.loads(line) for line in result.stdout.splitlines()]
+    if report:
+        statuses, parent_passed = contract_events(events, required)
+        for name, status in statuses.items():
+            print(f"{name}: {status}")
+        count = sum(status == "PASS" for status in statuses.values())
+        print(f"Behavioral coverage {milestone}: {count}/{len(required)} executed PASS (report only)")
+        if result.returncode or not parent_passed:
+            raise ValueError("behavioral test suite failed; inspect the local Go test run")
+        return
     if result.returncode:
         # Do not echo arbitrary test payloads or credentials.
         raise ValueError("behavioral test suite failed; inspect the local Go test run")
-    count = verify_events((json.loads(line) for line in result.stdout.splitlines()), required)
+    count = verify_events(events, required)
     print(f"Behavioral coverage {milestone}: {count}/{len(required)} executed PASS")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path)
-    parser.add_argument("--verify", choices=["M7", "all"])
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--verify", choices=["M7", "M8", "all"])
+    mode.add_argument("--report", choices=["M8"])
     parser.add_argument("--integration", action="store_true")
     args = parser.parse_args()
-    if args.integration and args.verify != "all":
+    milestone = args.verify or args.report
+    if args.integration and milestone not in {"M8", "all"}:
         parser.error("--integration is reserved for the isolated integration runner")
-    if args.verify == "all" and not args.integration:
-        parser.error("use make parity for full verification with isolated PostgreSQL")
+    if milestone in {"M8", "all"} and not args.integration:
+        parser.error("use the isolated PostgreSQL runner for M8 or full verification")
     if args.integration:
         cluster = Path(os.environ.get("TELEGRAPH_TEST_CLUSTER", "/nonexistent"))
         if not cluster.name.startswith("telegraph-pg.") or not (cluster / "data" / "postmaster.pid").is_file() or not (cluster / "socket").is_dir():
@@ -201,8 +231,8 @@ def main():
     contracts, features, required_sdk = check(data, sdk, args.source)
     print(f"Telegraph inventory: {len(data['symbols'])} declarations, {len(data['endpoints'])} endpoints, {len(contracts)} contracts, {len(features)} features")
     print(f"Required SDK client methods: {sum(s.startswith('bot.Bot.') for s in required_sdk)}; inventory only, not behavioral coverage")
-    if args.verify:
-        verify(contracts, features, args.verify, args.integration)
+    if milestone:
+        verify(contracts, features, milestone, args.integration, report=bool(args.report))
 
 
 if __name__ == "__main__":

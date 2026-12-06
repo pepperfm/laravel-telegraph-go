@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- M8 poll safety: validate required poll fields, options and counters in updates and embedded messages; distinguish omitted vote selections from retractions and preserve native persistent option IDs. Share core poll validation with SendPoll.
+
+- M8 webhook safety: reject incomplete typed updates and malformed reaction variants; preserve explicit zero values and legacy ignored updates. Reject polling budgets below two seconds and reuse GetMe for explicit initialization.
+
+- M8.1–2: explicit client configuration/initialization, independent API and polling timeouts, trusted API/file endpoints, safe diagnostics, native typed webhook routing and middleware, subscription options, and an isolated M8 parity gate/report. Preserve legacy constructors and synchronous command/action dispatch.
+
 - Rich-message safety: reject known variants with missing primary media identities, user identities, link targets and other essential representable payloads; preserve valid zero coordinates and empty text.
 
 - Rich-message safety: bound native DTO graph traversal before SDK serialization and reject incomplete or unknown rich response variants as protocol errors.

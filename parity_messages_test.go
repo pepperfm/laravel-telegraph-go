@@ -183,6 +183,13 @@ func TestParity(t *testing.T) {
 	registerAdministrationParity(t)
 	registerInteractiveParity(t)
 	registerRichBusinessParity(t)
+	t.Run("client-options", parityClientOptions)
+	t.Run("api-set-webhook", paritySetWebhook)
+	t.Run("api-delete-webhook", parityDeleteWebhook)
+	t.Run("api-get-webhook-info", parityWebhookInfo)
+	t.Run("webhook-ingress", parityWebhookIngress)
+	t.Run("webhook-routing", parityWebhookRouting)
+	t.Run("typed-updates", parityTypedUpdates)
 }
 
 func paritySendMessage(t *testing.T) {

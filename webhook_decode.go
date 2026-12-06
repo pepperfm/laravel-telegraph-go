@@ -7,9 +7,9 @@ import (
 	"github.com/go-telegram/bot/models"
 )
 
-// Decode only the MVP update types. Inspect the top-level discriminator before
-// decoding SDK models so unsupported updates cannot be mixed with a command.
-func decodeWebhookUpdate(body []byte) (*models.Update, error) {
+// Keep a single exact discriminator and the stricter legacy validators.
+// All other known members are decoded by the pinned SDK model.
+func decodeWebhookUpdate(body []byte, typed bool) (*models.Update, error) {
 	var fields map[string]jsontext.Value
 	if err := json.Unmarshal(body, &fields); err != nil || len(fields) != 2 {
 		return nil, ErrInvalidInput
@@ -26,26 +26,69 @@ func decodeWebhookUpdate(body []byte) (*models.Update, error) {
 			return nil, ErrInvalidInput
 		}
 		switch name {
-		case "message":
+		case "message", "edited_message", "channel_post", "edited_channel_post", "business_message", "edited_business_message", "guest_message":
+			if name != "message" && !typed {
+				return nil, nil
+			}
 			msg, inaccessible, err := decodeWebhookMessage(raw)
 			if err != nil || inaccessible != nil {
 				return nil, ErrInvalidInput
 			}
-			u.Message = msg
+			switch name {
+			case "message":
+				u.Message = msg
+			case "edited_message":
+				u.EditedMessage = msg
+			case "channel_post":
+				u.ChannelPost = msg
+			case "edited_channel_post":
+				u.EditedChannelPost = msg
+			case "business_message", "edited_business_message":
+				if !validMessageText(msg.BusinessConnectionID) {
+					return nil, ErrInvalidInput
+				}
+				if name == "business_message" {
+					u.BusinessMessage = msg
+				} else {
+					u.EditedBusinessMessage = msg
+				}
+			case "guest_message":
+				u.GuestMessage = msg
+			}
 		case "callback_query":
 			q, err := decodeWebhookCallback(raw)
 			if err != nil {
 				return nil, err
 			}
 			u.CallbackQuery = q
+		default:
+			if !typed {
+				return nil, nil
+			}
+			if !validTypedWire(name, raw) {
+				return nil, ErrInvalidInput
+			}
+			var decoded struct {
+				models.Update
+				Unknown jsontext.Value `json:",unknown"`
+			}
+			if err := json.Unmarshal(body, &decoded); err != nil {
+				return nil, ErrInvalidInput
+			}
+			if len(decoded.Unknown) != 0 {
+				return nil, nil
+			}
+			u = &decoded.Update
 		}
 	}
 	return u, nil
 }
 
 type messageFields struct {
-	Date *int           `json:"date"`
-	From jsontext.Value `json:"from"`
+	Date              *int           `json:"date"`
+	From              jsontext.Value `json:"from"`
+	SuccessfulPayment jsontext.Value `json:"successful_payment"`
+	Poll              jsontext.Value `json:"poll"`
 }
 
 func validWebhookChat(chat models.Chat) bool {
@@ -103,6 +146,12 @@ func decodeWebhookMessage(raw jsontext.Value) (*models.Message, *models.Inaccess
 		}
 		msg.From = user
 	}
+	if len(fields.SuccessfulPayment) != 0 && !validWirePayment(fields.SuccessfulPayment) {
+		return nil, nil, ErrInvalidInput
+	}
+	if len(fields.Poll) != 0 && (!validWirePoll(fields.Poll) || !validPollContent(msg.Poll)) {
+		return nil, nil, ErrInvalidInput
+	}
 	return &msg, nil, nil
 }
 
@@ -131,7 +180,7 @@ func decodeWebhookCallback(raw jsontext.Value) (*models.CallbackQuery, error) {
 		if err != nil {
 			return nil, err
 		}
-		q.Message = models.MaybeInaccessibleMessage{Message: msg, InaccessibleMessage: inaccessible}
+		q.Message = models.MaybeInaccessibleMessage{Type: models.MaybeInaccessibleMessageTypeMessage, Message: msg, InaccessibleMessage: inaccessible}
 		if inaccessible != nil {
 			q.Message.Type = models.MaybeInaccessibleMessageTypeInaccessibleMessage
 		}

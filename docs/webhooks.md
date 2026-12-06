@@ -49,8 +49,10 @@ RegisterWebhook requires a stored bot ID and the canonical path for that ID
 on an HTTPS URL. Query strings, userinfo, fragments, obvious local/private
 addresses and unsupported ports are rejected. The caller must ensure the
 origin is publicly reachable and has a valid TLS certificate; the library
-does not perform DNS or connectivity probes. The SDK registers message and
-callback_query only. DeleteWebhook(ctx, dropPending) unregisters delivery;
+does not perform DNS or connectivity probes. The legacy RegisterWebhook method registers message and callback_query only.
+RegisterWebhookWithOptions allows an explicit subscription and MaxConnections.
+A nil AllowedUpdates inherits ClientOptions or the legacy defaults; a non-nil
+empty slice requests Telegram's default update set. No implicit pending drop. DeleteWebhook(ctx, dropPending) unregisters delivery;
 neither method starts polling. Pending updates are retained unless the
 caller explicitly passes true. WebhookInfo returns SDK status metadata,
 with noncanonical URLs and upstream diagnostic text redacted. The response
@@ -71,19 +73,46 @@ without Content-Encoding is accepted.
 
 The decoder requires a positive update_id and exactly one object-shaped
 update member, rejects malformed or duplicate JSON fields and trailing
-data, and uses SDK models for the supported message and callback types.
-Unsupported object-shaped update types, ordinary text, unknown command/
-action names and game callbacks are acknowledged without dispatch.
+data, and uses native SDK models, retaining the stricter legacy message/callback
+validators. Unknown object-shaped update kinds are acknowledged without dispatch.
+Known updates without matching routes remain no-ops; typed routes validate
+essential event identities and required wire fields before invoking application
+code. Missing/null required values are distinguished from explicit false, zero
+and empty arrays. Incoming reaction variants must have their required payloads;
+unknown reaction variants are rejected. Incoming polls (including message-embedded
+polls) require their core question, type, options, counters and boolean fields.
+Poll answers require an explicit numeric or persistent option-ID array; an
+empty array represents a retracted vote. This is not a full Telegram schema
+validator. Legacy-only webhooks ignore other object-shaped update kinds. A
+single route snapshot governs decoding and dispatch for each request.
 
 Handlers are registered explicitly before serving. Duplicate registrations,
-invalid names and nil handlers are errors. Registration is immutable after
-construction. Commands require a bot_command entity at offset zero whose UTF-16 length
+invalid names and nil handlers are errors. Legacy command/action registration is immutable after construction. Commands require a bot_command entity at offset zero whose UTF-16 length
 matches the complete ASCII command token, including an optional username.
-Ordinary text and code-formatted commands are not dispatched. The remaining
+Ordinary text and code-formatted commands do not match legacy commands. The remaining
 trimmed text becomes Parameter. Addressed commands are
 accepted only for an explicitly configured matching username (case
 insensitive); if no username is configured, addressed commands are ignored.
 Callback actions use EncodeCallback/DecodeCallback; no reflective dispatch.
+
+Additional routes use RegisterUpdate(name, match, handler), where match receives
+a native *models.Update. Registered legacy command/action handlers have priority;
+otherwise the first matching typed route runs. UnregisterUpdate removes a route
+for subsequent dispatch snapshots. Matchers must be pure and concurrency-safe.
+Use native fields for ordinary text, business messages, reactions, pre-checkout
+and successful payments, inline queries, polls, join requests, member/bot
+status changes and migration messages. The SDK's EffectiveUser/EffectiveChat
+project native actor/context data without fabricating a chat for inline or poll
+events. WriteAccessAllowed is native message data, not Mini App authentication.
+Explicit typed fallback routes can intentionally handle unmatched legacy
+commands/actions; callback decoding rules still apply. No implicit chat creation.
+
+NewWebhookWithOptions accepts ClientOptions and ordered UpdateMiddleware.
+Policy runs before middleware and the selected handler; matchers run only
+after webhook authentication and must not perform side effects. Middleware may
+short-circuit, return a safe error, or call next synchronously at most once.
+The library rejects repeated next calls. Do not retain next, mutate event
+identity or use a background handler. Concurrent dispatch uses route snapshots.
 
 UpdateContext exposes the SDK Update, Message, From, Chat and callback data,
 plus the resolved Bot, Client and optional StoredChat. A missing sender on
@@ -95,7 +124,7 @@ acknowledges the callback. These use the M2 client and typed results/errors.
 
 Unknown chats are not automatically persisted. After checking application
 authorization, a handler may call AssociateChat(ctx, name) explicitly.
-An optional WebhookConfig.Policy runs before the selected handler, and
+An optional WebhookConfig.Policy runs before middleware and the selected handler, and
 may return ErrWebhookRejected. The library does not enforce private-chat,
 sender ownership, or other domain rules. Policy and handlers are trusted
 application code; keep policy free of side effects, and do not retain
@@ -116,7 +145,9 @@ request-scoped context for background work.
 | Request canceled or cooperative deadline exceeded | 503 |
 
 The webhook responds only after the synchronous handler returns. No
-background SDK worker or ProcessUpdate is used. Responses contain no raw
+background SDK worker or ProcessUpdate is used. The existing error-returning
+handler pipeline is retained because SDK ProcessUpdate does not return handler
+errors to the caller. Responses contain no raw
 payloads, credentials or application error strings. A handler can still
 cause side effects before a failure; Telegram may retry any non-2xx
 response. Use application-level idempotency based on bot and update ID.

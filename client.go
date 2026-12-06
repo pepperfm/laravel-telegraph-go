@@ -4,26 +4,33 @@ import (
 	"context"
 	"net"
 	"net/http"
+	"net/url"
 	"regexp"
 	"time"
 
 	"github.com/go-telegram/bot"
+	"github.com/go-telegram/bot/models"
 )
 
 // Client is an immutable bot-scoped SDK client. It makes no requests during
 // construction. Share it across sends; use a different instance for each bot.
 type Client struct {
-	sdk      *bot.Bot
-	http     *http.Client
-	fileHTTP *http.Client
-	endpoint string
-	botID    int64
+	sdk            *bot.Bot
+	http           *http.Client
+	fileHTTP       *http.Client
+	endpoint       string
+	filesEndpoint  string
+	botID          int64
+	allowedUpdates bot.AllowedUpdates
 }
 
 const telegramEndpoint = "https://api.telegram.org"
 
 // DefaultTimeout bounds each outgoing Telegram API request.
 const DefaultTimeout = 15 * time.Second
+
+// DefaultPollTimeout is the SDK polling budget; Telegram waits one second less.
+const DefaultPollTimeout = 30 * time.Second
 
 var tokenPattern = regexp.MustCompile(`^[0-9]+:[A-Za-z0-9_-]+$`)
 
@@ -44,38 +51,63 @@ func NewClientWithTransport(b Bot, timeout time.Duration, transport http.RoundTr
 }
 
 func clientWithTransport(b Bot, timeout time.Duration, transport http.RoundTripper) (*Client, error) {
-	if timeout == 0 {
-		timeout = DefaultTimeout
-	}
-	if timeout < 0 {
-		return nil, invalidDelivery()
-	}
-	if transport == nil {
-		transport = &http.Transport{
-			DialContext:         (&net.Dialer{Timeout: timeout, KeepAlive: 30 * time.Second}).DialContext,
-			TLSHandshakeTimeout: timeout, IdleConnTimeout: 90 * time.Second,
-			MaxIdleConns: 32, MaxIdleConnsPerHost: 8,
-		}
-	}
-	return newClient(b, telegramEndpoint, transport, timeout)
+	return NewClientWithOptions(b, ClientOptions{Timeout: timeout, Transport: transport})
 }
 
-// Keep endpoint overrides private; public transport injection retains the official URL.
 func newClient(b Bot, endpoint string, transport http.RoundTripper, timeout time.Duration) (*Client, error) {
-	if b.ID < 0 || len(b.Token) > 255 || !tokenPattern.MatchString(b.Token) || timeout <= 0 || transport == nil {
+	return NewClientWithOptions(b, ClientOptions{Endpoint: endpoint, Transport: transport, Timeout: timeout})
+}
+
+// NewClientWithOptions constructs a client without making network requests.
+// Diagnostics runs synchronously for API exchanges and must be concurrency-safe.
+func NewClientWithOptions(b Bot, options ClientOptions) (*Client, error) {
+	options, proxy, err := options.normalized()
+	if err != nil {
+		return nil, err
+	}
+	return newConfiguredClient(b, options, proxy)
+}
+
+func newConfiguredClient(b Bot, options ClientOptions, proxy *url.URL) (*Client, error) {
+	if b.ID < 0 || len(b.Token) > 255 || !tokenPattern.MatchString(b.Token) {
 		return nil, invalidDelivery()
 	}
-	hc := &http.Client{Transport: &checkedHTTP{transport: transport}, Timeout: timeout,
+	timeout := options.Timeout
+	transport := options.Transport
+	if transport == nil {
+		connectTimeout := options.ConnectTimeout
+		if connectTimeout == 0 {
+			connectTimeout = timeout
+		}
+		direct := &http.Transport{
+			DialContext:         (&net.Dialer{Timeout: connectTimeout, KeepAlive: 30 * time.Second}).DialContext,
+			TLSHandshakeTimeout: connectTimeout, IdleConnTimeout: 90 * time.Second,
+			MaxIdleConns: 32, MaxIdleConnsPerHost: 8,
+		}
+		if proxy != nil {
+			direct.Proxy = http.ProxyURL(proxy)
+		}
+		transport = direct
+	}
+	hc := &http.Client{Transport: &checkedHTTP{transport: transport, diagnostics: options.Diagnostics, apiTimeout: timeout, pollingTimeout: options.PollTimeout + time.Second}, Timeout: timeout,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	sdk, err := bot.New(b.Token, bot.WithSkipGetMe(), bot.WithServerURL(endpoint),
-		bot.WithHTTPClient(timeout, hc), bot.WithErrorsHandler(func(error) {}))
+	sdkHTTP := &http.Client{Transport: hc.Transport, Timeout: max(timeout, options.PollTimeout+time.Second), CheckRedirect: hc.CheckRedirect}
+	sdk, err := bot.New(b.Token, bot.WithSkipGetMe(), bot.WithServerURL(options.Endpoint),
+		bot.WithHTTPClient(options.PollTimeout, sdkHTTP), bot.WithAllowedUpdates(options.AllowedUpdates), bot.WithErrorsHandler(func(error) {}))
 	if err != nil {
 		return nil, invalidDelivery()
 	}
 	// Binary file GETs share the same underlying connection pool but not the
 	// JSON envelope validator. Both clients forbid redirects.
 	files := &http.Client{Transport: transport, Timeout: timeout, CheckRedirect: hc.CheckRedirect}
-	return &Client{sdk: sdk, botID: b.ID, http: hc, fileHTTP: files, endpoint: endpoint}, nil
+	return &Client{sdk: sdk, botID: b.ID, http: hc, fileHTTP: files, endpoint: options.Endpoint, filesEndpoint: options.FilesEndpoint, allowedUpdates: options.AllowedUpdates}, nil
+}
+
+// Initialize explicitly verifies the token with GetMe using the caller's context
+// and configured timeout. It returns Telegram's bot identity without starting
+// a webhook or polling. The Telegram user ID is distinct from the stored Bot.ID.
+func (c *Client) Initialize(ctx context.Context) (*models.BotFullInfo, error) {
+	return c.GetMe(ctx)
 }
 
 // String prevents formatting from exposing credentials held by the SDK.

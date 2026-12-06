@@ -35,3 +35,29 @@ The original v0.1.0 integration hooks remain in use. In v0.2.0, db.Writer(ctx) r
 SDK smoke tests prove a narrow integration seam, not a finished adapter. No external Telegram network, database, Redis or .env access. HTTP connections are limited to the fixture listener; redirects and proxy use are disabled. The current PostgreSQL tests provision an isolated disposable database and role, verify identity before writes, and clean up only owned resources. Missing isolation blocks database tests.
 
 make check runs format, build, vet, lint, test and module consistency; make verify additionally runs race, govulncheck including test dependencies, disposable PostgreSQL and the independent consumer fixture. Missing tools fail closed.
+
+## Client configuration (M8.1)
+
+NewClient and NewClientWithTransport preserve their behavior. The additive
+NewClientWithOptions accepts operator-controlled Endpoint, FilesEndpoint,
+ProxyURL, Timeout, ConnectTimeout, PollTimeout, AllowedUpdates, Transport and
+Diagnostics. Endpoint defaults to the official API, and FilesEndpoint defaults
+to Endpoint. Both use a Telegram-compatible base (the adapter/SDK appends
+bot/file paths); HTTPS is required except explicitly configured loopback IPs
+for a local server. No userinfo, traversal, query or fragment is allowed in
+API/file bases. Only configure trusted destinations; a custom endpoint or proxy
+can see sensitive traffic. A caller-owned transport cannot be combined with
+ProxyURL or ConnectTimeout. Environment proxies are not used automatically.
+
+Construction is offline. Initialize(ctx) explicitly calls GetMe, returns the
+native BotFullInfo and verifies the Telegram identity (distinct from stored
+Bot.ID). API timeout defaults to 15 seconds. The SDK polling budget defaults
+to 30 seconds; explicit budgets below two seconds are rejected to prevent
+unintended short polling after the SDK rounds to whole seconds. Telegram's
+getUpdates timeout is one second less (in whole seconds), and the HTTP
+polling deadline includes additional network slack. Normal API calls and file
+downloads retain the ordinary API deadline; all operations honor caller context.
+Polling lifecycle is a separate M8.3 task; configuration alone does not start it.
+AllowedUpdates is snapshotted. Diagnostics receives only HTTP status, safe
+error kind and API code from the envelope check, synchronously; callbacks must
+be concurrency-safe. Raw SDK debug, tokens, bodies and URLs are not emitted.
