@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- M8 scoped storage review: compact database-compatible cache keys, consistent invalid-value errors and documented native memo/lazy handle behavior.
+
+- M8.5–6: bot-scoped internal chat lookup and ordered chat listing; typed, isolated cache/file storage with explicit cache TTL, bounded JSON and per-key lifecycle. No schema changes.
+
 - M8 polling safety: require decoder agreement, preserve unknown update no-op behavior and startup context error identity.
 
 - M8.3: native long-polling lifecycle, safe terminal errors, cancellation, initial checkpoint and bounded batch validation. One-shot polling and custom API requests remain upstream gaps.

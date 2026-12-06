@@ -23,8 +23,11 @@ type Store struct{ conn *db.DB }
 
 // NewStore validates the existing schema before exposing persistence operations.
 func NewStore(ctx context.Context, conn *db.DB) (*Store, error) {
-	if conn == nil {
+	if ctx == nil || conn == nil {
 		return nil, ErrInvalidInput
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	if err := ValidateSchema(conn.Within(ctx).Writer().Context(ctx)); err != nil {
 		return nil, err
@@ -33,7 +36,7 @@ func NewStore(ctx context.Context, conn *db.DB) (*Store, error) {
 }
 
 func (s *Store) context(ctx context.Context) (context.Context, error) {
-	if s == nil || s.conn == nil {
+	if ctx == nil || s == nil || s.conn == nil {
 		return nil, ErrInvalidInput
 	}
 	if err := ctx.Err(); err != nil {
@@ -151,4 +154,46 @@ func (s *Store) FirstOrCreateChat(ctx context.Context, botID int64, chatID strin
 		return Chat{}, false, ErrSchema
 	}
 	return c, created, nil
+}
+
+// FindChatByID retrieves a persisted chat by internal row ID within its bot.
+// A row belonging to another bot is indistinguishable from a missing row.
+func (s *Store) FindChatByID(ctx context.Context, botID, id int64) (Chat, error) {
+	ctx, err := s.context(ctx)
+	if err != nil {
+		return Chat{}, err
+	}
+	if botID <= 0 || id <= 0 {
+		return Chat{}, ErrInvalidInput
+	}
+	chat, err := model.Query[Chat]().Where("telegraph_bot_id", "=", botID).Where("id", "=", id).First(ctx)
+	if err != nil {
+		return Chat{}, safeDBError(err)
+	}
+	if chat.TelegraphBotID != botID || chat.ID != id {
+		return Chat{}, sql.ErrNoRows
+	}
+	return chat, nil
+}
+
+// ListChats returns a bot's associated chats ordered by internal row ID.
+// An empty scope returns an empty slice without creating any records.
+func (s *Store) ListChats(ctx context.Context, botID int64) ([]Chat, error) {
+	ctx, err := s.context(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if botID <= 0 {
+		return nil, ErrInvalidInput
+	}
+	chats, err := model.Query[Chat]().Where("telegraph_bot_id", "=", botID).OrderBy("id").Get(ctx)
+	if err != nil {
+		return nil, safeDBError(err)
+	}
+	for _, chat := range chats {
+		if chat.TelegraphBotID != botID || chat.ID <= 0 {
+			return nil, ErrSchema
+		}
+	}
+	return chats, nil
 }

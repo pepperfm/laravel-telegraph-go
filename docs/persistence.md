@@ -73,7 +73,14 @@ if err != nil {
 }
 ```
 
-FindBot, FindBotByToken and FindChat do not create rows. FirstOrCreate methods
+FindBot, FindBotByToken, FindChat and FindChatByID do not create rows.
+FindChatByID requires the bot ID as well as the internal chat row ID; a
+foreign row returns sql.ErrNoRows. ListChats returns an ordered, bot-scoped
+list, including an empty slice for a scope with no chats. Both use the same
+writer/transaction context. The native models expose Bot.Chats and Chat.Bot
+relations. Routes use the internal bot ID and a distinct webhook secret,
+not a token-bearing route key. Existing nullable names are unchanged.
+See [Scoped storage](storage.md) for per-entity state. FirstOrCreate methods
 return the row, created flag and error; existing names and IDs are preserved.
 The framework's FirstOrCreate handles unique-key contention.
 Token lookup verifies the exact returned token in Go using constant-time
