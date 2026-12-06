@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- M8 notification/queue review: preserve terminal cancellation through native worker settlement and reject unsupported or null inline keyboard markup.
+
+- M8.7–8: extended notification snapshots and stored route overrides, native terminal delivery errors, explicit versioned text/media request jobs with private disk references and one-attempt policy.
+
 - M8 scoped storage review: compact database-compatible cache keys, consistent invalid-value errors and documented native memo/lazy handle behavior.
 
 - M8.5–6: bot-scoped internal chat lookup and ordered chat listing; typed, isolated cache/file storage with explicit cache TTL, bounded JSON and per-key lifecycle. No schema changes.

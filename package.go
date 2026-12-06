@@ -9,7 +9,9 @@ import (
 )
 
 // Telegraph registers persistence with Laravel Go.
-type Telegraph struct{}
+type Telegraph struct {
+	queue *QueueOptions
+}
 
 var _ laravel.Package = (*Telegraph)(nil)
 
@@ -23,6 +25,9 @@ func (t *Telegraph) Register(app *laravel.Registrar) error {
 	}
 	app.Services(t)
 	app.Migrations(Migrations()...)
+	if t.queue != nil {
+		app.Jobs(QueuedRequest{})
+	}
 	return nil
 }
 

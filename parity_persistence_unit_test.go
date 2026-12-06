@@ -9,3 +9,6 @@ func registerPersistenceParity(*testing.T) {}
 
 // The database cache contract is registered only with the isolated DB build tag.
 func registerDatabaseStorageParity(*testing.T) {}
+
+// Native notification and queue contracts require isolated worker integration.
+func registerNotificationParity(*testing.T) {}

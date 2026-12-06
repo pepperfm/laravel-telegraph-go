@@ -193,6 +193,7 @@ func TestParity(t *testing.T) {
 	t.Run("polling-lifecycle", parityPollingLifecycle)
 	registerPersistenceParity(t)
 	t.Run("scoped-storage", parityScopedStorage)
+	registerNotificationParity(t)
 }
 
 func paritySendMessage(t *testing.T) {
@@ -561,8 +562,18 @@ func TestTypedMessageResultFailures(t *testing.T) {
 	})
 }
 
-func TestNotificationRejectsUnrepresentableMessageOptions(t *testing.T) {
+func TestNotificationSendOptions(t *testing.T) {
 	for _, m := range []Message{Markdown("x"), MarkdownV2("x"), Text("x").Silent(), Text("x").ProtectContent(), Text("x").ReplyTo(42), Text("x").InThread(7)} {
+		n, err := NewNotificationMessage(m)
+		if err != nil {
+			t.Fatal("supported send option rejected", err)
+		}
+		actual, err := n.message()
+		if err != nil || actual.mode != m.mode || actual.silent != m.silent || actual.protectContent != m.protectContent || actual.replyID != m.replyID || actual.threadID != m.threadID {
+			t.Fatal("notification lost send options", err)
+		}
+	}
+	for _, m := range []Message{Text("x").ReplyTo(0), Text("x").InThread(-1)} {
 		_, err := NewNotificationMessage(m)
 		requireInvalid(t, err)
 	}

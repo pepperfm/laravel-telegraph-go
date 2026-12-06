@@ -41,13 +41,21 @@ message, err := telegraph.NewNotificationMessage(
 ```
 
 Return the value (not a pointer) in notification.Messages.Channels. Laravel
-validates it before sending or enqueueing. Plain/HTML text, preview
-suppression and URL/action inline keyboards round-trip through the
-serializable NotificationMessage. Unsupported keyboard fields are rejected
-rather than silently dropped. New direct-message Markdown modes and send-only
-options (silent/protect/reply/thread) are rejected by NewNotificationMessage
-until the notification contract is expanded in M8. A nil keyboard differs from an explicitly
-empty keyboard.
+validates it before sending or enqueueing. Plain, HTML, Markdown and MarkdownV2 text, preview suppression,
+silent/protected delivery, positive reply/thread IDs and URL/action inline
+keyboards round-trip through NotificationMessage. HTML and WithoutPreview
+retain the original queued JSON semantics. Unsupported keyboard fields and
+conflicting or unknown parse modes are rejected. An absent keyboard differs
+from an explicitly empty inline_keyboard array. ForceReply, null or missing
+inline_keyboard within a nonnil markup, and empty rows are rejected.
+
+Optional NotificationMessage.BotID and ChatID override the corresponding
+recipient route fields. Both still resolve to an associated stored chat;
+no token or username override is accepted. A native zero route skips the
+channel before message overrides, so use an explicit nonzero recipient
+route or notification.Routes for on-demand delivery. Attachments are not
+part of the pinned PHP notification message contract; see
+[Standalone queued requests](queue.md) for typed media delivery.
 
 Use the framework's notification.Send or notification.Queue. Queue jobs
 serialize the route and message; bot tokens, SDK clients and request contexts
@@ -60,9 +68,20 @@ jobs; standalone code should use app.Context(ctx).
 
 Notification delivery returns an error, not a message ID. Use the regular
 Client.ForChat(chat).Send(ctx, message) when a caller needs the message ID.
-The channel does not retry. Laravel's queue may retry jobs, including after
-an ambiguous transport failure. A repeated update may also dispatch again.
-Application-level idempotency is the responsibility of the consumer.
+The channel returns a terminal queue.Fail error on delivery failure.
+Direct sends outside a queue attempt preserve errors.Is/As, including
+context cancellation and deadlines. Inside a queue attempt, the pinned
+Laravel Go version replaces errors matching the attempt's cancellation
+with its context cause before interpreting queue.Fail. The adapter therefore
+preserves the safe DeliveryError metadata (Kind=CanceledError and Unknown)
+but intentionally omits the context sentinel from that terminal error.
+Inspect errors.As and those fields for worker-side cancellation. This also
+covers cancellation arriving immediately after the handler returns.
+Native Laravel worker tests verify terminal settlement after an ambiguous
+transport failure or cancellation during delivery. Worker termination,
+lease expiry, failures outside the channel and explicit retries remain
+outside that guarantee. Application-level idempotency is the responsibility
+of the consumer.
 
 ## Deep links
 
@@ -79,5 +98,7 @@ Run make integration (or make verify) to exercise the library's PostgreSQL
 tests and the independent example.com/telegraph-consumer module. The latter
 uses the real framework, explicit configuration, an isolated PostgreSQL
 cluster and a non-networking HTTP transport. It tests synchronous notification
-delivery, the framework sync queue and native Queue/Deliver serialization,
-not an external queue worker or Redis service.
+delivery, the framework sync queue and native Queue/Deliver serialization.
+The isolated PostgreSQL integration suite also executes actual native
+queue workers for old/new notification snapshots and standalone requests,
+including terminal failed-job state. No external broker is required.
