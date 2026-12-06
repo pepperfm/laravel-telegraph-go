@@ -194,6 +194,8 @@ func TestParity(t *testing.T) {
 	registerPersistenceParity(t)
 	t.Run("scoped-storage", parityScopedStorage)
 	registerNotificationParity(t)
+	t.Run("offline-fakes", parityOfflineFakes)
+	registerConsoleParity(t)
 }
 
 func paritySendMessage(t *testing.T) {

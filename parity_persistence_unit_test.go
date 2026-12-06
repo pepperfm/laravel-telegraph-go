@@ -12,3 +12,6 @@ func registerDatabaseStorageParity(*testing.T) {}
 
 // Native notification and queue contracts require isolated worker integration.
 func registerNotificationParity(*testing.T) {}
+
+// Console workflows require an isolated database.
+func registerConsoleParity(*testing.T) {}

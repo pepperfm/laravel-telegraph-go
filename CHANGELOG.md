@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- M8 fake/console review: require canonical decimal bot IDs and preserve nested download paths in offline SDK capture.
+
+- M8.9–10: opt-in offline SDK fake with bounded, redacted request capture and file assertions; native Laravel console workflows for explicit bot/chat and webhook management.
+
 - M8 notification/queue review: preserve terminal cancellation through native worker settlement and reject unsupported or null inline keyboard markup.
 
 - M8.7–8: extended notification snapshots and stored route overrides, native terminal delivery errors, explicit versioned text/media request jobs with private disk references and one-attempt policy.
