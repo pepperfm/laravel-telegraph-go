@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-telegram/bot/models"
 	"go.laravel.com"
 	"go.laravel.com/config"
 	"go.laravel.com/laraveltest"
@@ -385,6 +386,317 @@ func TestWebhookCommandEntities(t *testing.T) {
 			}
 			if tc.calls == 0 && store.chatReads.Load() != 0 {
 				t.Error("ignored message resolved a chat")
+			}
+		})
+	}
+}
+
+func TestWebhookReviewMalformedTypedUpdates(t *testing.T) {
+	const chat = `{"id":123,"type":"private"}`
+	const user = `{"id":123,"first_name":"Example","is_bot":false}`
+	const noFlag = `{"id":123,"first_name":"Example"}`
+	const reaction = `"message_reaction":{"chat":` + chat + `,"message_id":42,"user":` + user + `,"date":1,`
+	cases := []struct{ name, body string }{
+		{"inline missing bot flag", `"inline_query":{"id":"fixture","from":` + noFlag + `,"query":"hello","offset":""}`},
+		{"inline noncanonical bot flag", `"inline_query":{"id":"fixture","from":{"id":123,"first_name":"Example","IS_BOT":true},"query":"hello","offset":""}`},
+		{"successful payment missing amount", `"message":{"message_id":42,"date":1,"chat":` + chat + `,"from":` + user + `,"successful_payment":{"currency":"XTR","invoice_payload":"fixture","telegram_payment_charge_id":"charge","provider_payment_charge_id":""}}`},
+		{"edited missing bot flag", `"edited_message":{"message_id":42,"date":1,"chat":` + chat + `,"from":` + noFlag + `,"text":"edited"}`},
+		{"precheckout missing amount", `"pre_checkout_query":{"id":"fixture","from":` + user + `,"currency":"XTR","invoice_payload":"fixture"}`},
+		{"precheckout null amount", `"pre_checkout_query":{"id":"fixture","from":` + user + `,"currency":"XTR","invoice_payload":"fixture","total_amount":null}`},
+		{"business missing identity", `"business_connection":{"user":` + user + `}`},
+		{"business missing enabled", `"business_connection":{"id":"fixture","user":` + user + `,"user_chat_id":123,"date":1}`},
+		{"unknown reaction", reaction + `"old_reaction":[],"new_reaction":[{"type":"future_reaction","content":"fixture"}]}`},
+		{"missing emoji", reaction + `"old_reaction":[],"new_reaction":[{"type":"emoji"}]}`},
+		{"missing custom emoji", reaction + `"old_reaction":[{"type":"custom_emoji"}],"new_reaction":[]}`},
+		{"missing old reactions", reaction + `"new_reaction":[]}`},
+		{"null new reactions", reaction + `"old_reaction":[],"new_reaction":null}`},
+		{"invalid reaction count", `"message_reaction_count":{"chat":` + chat + `,"message_id":42,"date":1,"reactions":[{"type":{"type":"future_reaction"},"total_count":1}]}`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var called int
+			h := func(context.Context, UpdateContext) error { called++; return nil }
+			w, store := webhookFixture(t, WebhookConfig{Policy: h})
+			if err := w.RegisterUpdate("typed", func(*models.Update) bool { called++; return true }, h); err != nil {
+				t.Fatal(err)
+			}
+			out := invokeWebhook(w, webhookRequest(t, w, `{"update_id":123,`+tc.body+`}`))
+			if out.Code != 400 || called != 0 || store.chatReads.Load() != 0 || store.writes.Load() != 0 {
+				t.Fatalf("malformed event status=%d calls=%d", out.Code, called)
+			}
+		})
+	}
+}
+
+func TestWebhookReviewPollTimeoutBoundary(t *testing.T) {
+	for _, timeout := range []time.Duration{time.Second, 1100 * time.Millisecond, 2*time.Second - 1} {
+		_, err := NewClientWithOptions(Bot{Token: "123:fixture"}, ClientOptions{PollTimeout: timeout})
+		requireInvalid(t, err)
+	}
+	c, err := NewClientWithOptions(Bot{Token: "123:fixture"}, ClientOptions{PollTimeout: 2 * time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.CloseIdleConnections()
+}
+
+func TestWebhookReviewValidTypedUpdates(t *testing.T) {
+	const user = `{"id":123,"first_name":"Example","is_bot":false}`
+	const chat = `{"id":123,"type":"private"}`
+	const reaction = `"message_reaction":{"chat":` + chat + `,"message_id":42,"user":` + user + `,"date":1,`
+	cases := []struct {
+		name, body string
+		check      func(*models.Update) bool
+	}{
+		{"empty inline query", `"inline_query":{"id":"fixture","from":` + user + `,"query":"","offset":""}`, func(u *models.Update) bool {
+			return u.InlineQuery != nil && u.InlineQuery.From != nil && !u.InlineQuery.From.IsBot && u.InlineQuery.Query == ""
+		}},
+		{"zero amount", `"pre_checkout_query":{"id":"fixture","from":` + user + `,"currency":"XTR","invoice_payload":"fixture","total_amount":0}`, func(u *models.Update) bool {
+			return u.PreCheckoutQuery != nil && u.PreCheckoutQuery.TotalAmount == 0
+		}},
+		{"disabled business", `"business_connection":{"id":"fixture","user":` + user + `,"user_chat_id":123,"date":1,"is_enabled":false}`, func(u *models.Update) bool {
+			return u.BusinessConnection != nil && !u.BusinessConnection.IsEnabled && u.BusinessConnection.UserChatID == 123 && u.EffectiveChat() == nil
+		}},
+		{"removed reaction", reaction + `"old_reaction":[{"type":"emoji","emoji":"👍"}],"new_reaction":[]}`, func(u *models.Update) bool {
+			return u.MessageReaction != nil && len(u.MessageReaction.OldReaction) == 1 && len(u.MessageReaction.NewReaction) == 0
+		}},
+		{"paid and custom reaction", reaction + `"old_reaction":[{"type":"paid"}],"new_reaction":[{"type":"custom_emoji","custom_emoji_id":"123"}]}`, func(u *models.Update) bool {
+			return u.MessageReaction != nil && u.MessageReaction.OldReaction[0].ReactionTypePaid != nil && u.MessageReaction.NewReaction[0].ReactionTypeCustomEmoji != nil
+		}},
+		{"zero reaction count", `"message_reaction_count":{"chat":` + chat + `,"message_id":42,"date":1,"reactions":[{"type":{"type":"emoji","emoji":"👍"},"total_count":0}]}`, func(u *models.Update) bool {
+			return u.MessageReactionCount != nil && u.MessageReactionCount.Reactions[0].TotalCount == 0
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			w, store := webhookFixture(t, WebhookConfig{})
+			var calls int
+			if err := w.RegisterUpdate("typed", func(*models.Update) bool { return true }, func(_ context.Context, e UpdateContext) error {
+				calls++
+				if !tc.check(e.Update) {
+					t.Error("valid update data lost")
+				}
+				return nil
+			}); err != nil {
+				t.Fatal(err)
+			}
+			out := invokeWebhook(w, webhookRequest(t, w, `{"update_id":123,`+tc.body+`}`))
+			if out.Code != 200 || calls != 1 || store.writes.Load() != 0 {
+				t.Fatalf("valid event status=%d calls=%d", out.Code, calls)
+			}
+		})
+	}
+}
+
+func TestWebhookReviewLegacyNoop(t *testing.T) {
+	w, store := webhookFixture(t, WebhookConfig{})
+	for _, body := range []string{
+		`{"update_id":123,"edited_message":{}}`,
+		`{"update_id":123,"future_update":{}}`,
+	} {
+		out := invokeWebhook(w, webhookRequest(t, w, body))
+		if out.Code != 200 || store.writes.Load() != 0 || store.chatReads.Load() != 0 {
+			t.Fatalf("legacy ignored event status=%d", out.Code)
+		}
+	}
+}
+
+func TestWebhookPollReviewMalformed(t *testing.T) {
+	const user = `{"id":123,"first_name":"Example","is_bot":false}`
+	const poll = `"id":"fixture","question":"Question","options":[{"text":"A","voter_count":0}],"total_voter_count":0,"is_closed":false,"is_anonymous":true,"type":"regular","allows_multiple_answers":false`
+	const chat = `{"id":123,"type":"private"}`
+	cases := []struct{ name, body string }{
+		{"id only", `"poll":{"id":"fixture"}`},
+		{"missing option contents", `"poll":{"id":"fixture","question":"Question","options":[{}],"total_voter_count":0,"is_closed":false,"is_anonymous":true,"type":"regular","allows_multiple_answers":false}`},
+		{"negative count", `"poll":{"id":"fixture","question":"Question","options":[{"text":"A","voter_count":-1}],"total_voter_count":-1,"is_closed":false,"is_anonymous":true,"type":"regular","allows_multiple_answers":false}`},
+		{"missing anonymous flag", `"poll":{"id":"fixture","question":"Question","options":[{"text":"A","voter_count":0}],"total_voter_count":0,"is_closed":false,"type":"regular","allows_multiple_answers":false}`},
+		{"missing option count", `"poll":{"id":"fixture","question":"Question","options":[{"text":"A"}],"total_voter_count":0,"is_closed":false,"is_anonymous":true,"type":"regular","allows_multiple_answers":false}`},
+		{"missing total count", `"poll":{"id":"fixture","question":"Question","options":[{"text":"A","voter_count":0}],"is_closed":false,"is_anonymous":true,"type":"regular","allows_multiple_answers":false}`},
+		{"invalid kind", `"poll":{"id":"fixture","question":"Question","options":[{"text":"A","voter_count":0}],"total_voter_count":0,"is_closed":false,"is_anonymous":true,"type":"future","allows_multiple_answers":false}`},
+		{"empty options", `"poll":{"id":"fixture","question":"Question","options":[],"total_voter_count":0,"is_closed":false,"is_anonymous":true,"type":"regular","allows_multiple_answers":false}`},
+		{"answer missing ids", `"poll_answer":{"poll_id":"fixture","user":` + user + `}`},
+		{"answer null ids", `"poll_answer":{"poll_id":"fixture","user":` + user + `,"option_ids":null}`},
+		{"answer negative id", `"poll_answer":{"poll_id":"fixture","user":` + user + `,"option_ids":[-1]}`},
+		{"answer null element", `"poll_answer":{"poll_id":"fixture","user":` + user + `,"option_ids":[null]}`},
+		{"embedded poll", `"message":{"message_id":42,"date":1,"chat":` + chat + `,"poll":{"id":"fixture"}}`},
+		{"embedded edited poll", `"edited_message":{"message_id":42,"date":1,"chat":` + chat + `,"poll":{` + poll + `,"allows_multiple_answers":null}}`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var calls int
+			h := func(context.Context, UpdateContext) error { calls++; return nil }
+			w, store := webhookFixture(t, WebhookConfig{Policy: h})
+			if err := w.RegisterUpdate("poll", func(*models.Update) bool { calls++; return true }, h); err != nil {
+				t.Fatal(err)
+			}
+			out := invokeWebhook(w, webhookRequest(t, w, `{"update_id":123,`+tc.body+`}`))
+			if out.Code != 400 || calls != 0 || store.chatReads.Load() != 0 || store.writes.Load() != 0 {
+				t.Fatalf("invalid poll status=%d calls=%d", out.Code, calls)
+			}
+		})
+	}
+}
+
+func TestWebhookPollReviewValid(t *testing.T) {
+	const user = `{"id":123,"first_name":"Example","is_bot":false}`
+	const chat = `{"id":123,"type":"private"}`
+	const poll = `{"id":"fixture","question":"Question","options":[{"text":"A","voter_count":0}],"total_voter_count":0,"is_closed":false,"is_anonymous":false,"type":"regular","allows_multiple_answers":false}`
+	cases := []struct {
+		name, body string
+		check      func(*models.Update) bool
+	}{
+		{"zero counters and false flags", `"poll":` + poll, func(u *models.Update) bool {
+			p := u.Poll
+			return p != nil && p.TotalVoterCount == 0 && p.Options[0].VoterCount == 0 && !p.IsClosed && !p.IsAnonymous && !p.AllowsMultipleAnswers
+		}},
+		{"retracted vote", `"poll_answer":{"poll_id":"fixture","user":` + user + `,"option_ids":[]}`, func(u *models.Update) bool {
+			return u.PollAnswer != nil && u.PollAnswer.OptionIDs != nil && len(u.PollAnswer.OptionIDs) == 0
+		}},
+		{"zero option ID", `"poll_answer":{"poll_id":"fixture","user":` + user + `,"option_ids":[0]}`, func(u *models.Update) bool {
+			return u.PollAnswer != nil && len(u.PollAnswer.OptionIDs) == 1 && u.PollAnswer.OptionIDs[0] == 0
+		}},
+		{"persistent option ID", `"poll_answer":{"poll_id":"fixture","user":` + user + `,"option_persistent_ids":["option-a"]}`, func(u *models.Update) bool {
+			return u.PollAnswer != nil && len(u.PollAnswer.OptionPersistentIDs) == 1 && u.PollAnswer.OptionPersistentIDs[0] == "option-a"
+		}},
+		{"persistent retraction", `"poll_answer":{"poll_id":"fixture","voter_chat":` + chat + `,"option_persistent_ids":[]}`, func(u *models.Update) bool {
+			return u.PollAnswer != nil && u.PollAnswer.VoterChat != nil && u.PollAnswer.OptionPersistentIDs != nil && len(u.PollAnswer.OptionPersistentIDs) == 0
+		}},
+		{"embedded poll", `"message":{"message_id":42,"date":1,"chat":` + chat + `,"poll":` + poll + `}`, func(u *models.Update) bool {
+			return u.Message != nil && u.Message.Poll != nil && u.Message.Poll.Question == "Question"
+		}},
+		{"embedded edited poll", `"edited_message":{"message_id":42,"date":1,"chat":` + chat + `,"poll":` + poll + `}`, func(u *models.Update) bool {
+			return u.EditedMessage != nil && u.EditedMessage.Poll != nil && u.EditedMessage.Poll.Question == "Question"
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			w, store := webhookFixture(t, WebhookConfig{})
+			var calls int
+			if err := w.RegisterUpdate("poll", func(*models.Update) bool { return true }, func(_ context.Context, e UpdateContext) error {
+				calls++
+				if !tc.check(e.Update) {
+					t.Error("valid poll payload lost")
+				}
+				return nil
+			}); err != nil {
+				t.Fatal(err)
+			}
+			out := invokeWebhook(w, webhookRequest(t, w, `{"update_id":123,`+tc.body+`}`))
+			if out.Code != 200 || calls != 1 || store.writes.Load() != 0 {
+				t.Fatalf("valid poll status=%d calls=%d", out.Code, calls)
+			}
+		})
+	}
+}
+
+func TestWebhookManagementWire(t *testing.T) {
+	for _, drop := range []bool{false, true} {
+		var calls atomic.Int32
+		c := fixtureClient(t, func(rw http.ResponseWriter, r *http.Request) {
+			calls.Add(1)
+			// The SDK omits multipart entirely for a parameterless delete.
+			if r.URL.Path != "/bot123:fixture/deleteWebhook" || drop {
+				if err := r.ParseMultipartForm(1 << 20); err != nil {
+					t.Error("parse failed")
+					rw.WriteHeader(400)
+					return
+				}
+			} else if r.ContentLength > 0 {
+				t.Error("unexpected body on parameterless delete")
+			}
+			switch r.URL.Path {
+			case "/bot123:fixture/setWebhook":
+				if r.FormValue("url") != "https://example.com/telegraph/bots/1/webhook" || r.FormValue("secret_token") != fixtureWebhookKey || r.FormValue("allowed_updates") != `["message","callback_query"]` {
+					t.Error("wrong registration payload")
+				}
+			case "/bot123:fixture/deleteWebhook":
+			default:
+				t.Error("unexpected API method")
+			}
+			if r.MultipartForm != nil && (r.FormValue("drop_pending_updates") == "true") != drop {
+				t.Error("wrong drop pending behavior")
+			}
+			if r.MultipartForm != nil {
+				if err := r.MultipartForm.RemoveAll(); err != nil {
+					t.Error("cleanup failed")
+				}
+			}
+			reply(t, rw, 200, `{"ok":true,"result":true}`)
+		})
+		if err := c.RegisterWebhook(t.Context(), "https://example.com/telegraph/bots/1/webhook", fixtureWebhookKey, drop); err != nil {
+			t.Fatal(err)
+		}
+		if err := c.DeleteWebhook(t.Context(), drop); err != nil {
+			t.Fatal(err)
+		}
+		if calls.Load() != 2 {
+			t.Fatal("unexpected API calls")
+		}
+	}
+}
+func TestWebhookManagementValidation(t *testing.T) {
+	c := fixtureClient(t, func(rw http.ResponseWriter, _ *http.Request) {
+		t.Error("invalid request reached network")
+		rw.WriteHeader(500)
+	})
+	for _, target := range []string{"http://example.com/telegraph/bots/1/webhook", "https://localhost/telegraph/bots/1/webhook", "https://127.0.0.1/telegraph/bots/1/webhook", "https://10.0.0.1/telegraph/bots/1/webhook", "https://user:pass@example.com/telegraph/bots/1/webhook", "https://example.com/telegraph/bots/1/webhook?x=1", "https://example.com/telegraph/bots/1/webhook#x", "https://example.com:1234/telegraph/bots/1/webhook", "https://example.com/other", "https://example.com/telegraph/bots/2/webhook"} {
+		if err := c.RegisterWebhook(t.Context(), target, fixtureWebhookKey, false); !errors.Is(err, ErrInvalidInput) {
+			t.Fatal("invalid URL accepted")
+		}
+	}
+	if err := c.RegisterWebhook(t.Context(), "https://example.com/telegraph/bots/1/webhook", "short", false); !errors.Is(err, ErrInvalidInput) {
+		t.Fatal("short key accepted")
+	}
+}
+func TestWebhookInfo(t *testing.T) {
+	for _, tc := range []struct{ url, want string }{
+		{"https://example.com/telegraph/bots/1/webhook", "https://example.com/telegraph/bots/1/webhook"},
+		{"https://example.com/private", "[redacted]"},
+		{"", ""},
+	} {
+		c := fixtureClient(t, func(rw http.ResponseWriter, r *http.Request) {
+			if r.URL.Path != "/bot123:fixture/getWebhookInfo" {
+				t.Error("unexpected API method")
+			}
+			body := `{"ok":true,"result":{"url":"` + tc.url + `","has_custom_certificate":false,"pending_update_count":3,"last_error_message":"private body"}}`
+			reply(t, rw, 200, body)
+		})
+		info, err := c.WebhookInfo(t.Context())
+		if err != nil || info == nil || info.URL != tc.want || info.PendingUpdateCount != 3 || strings.Contains(info.LastErrorMessage, "private") {
+			t.Fatal("info metadata mismatch")
+		}
+	}
+}
+
+func TestWebhookInfoRequiredFields(t *testing.T) {
+	for _, tc := range []struct {
+		name, result string
+		valid        bool
+	}{
+		{"disabled", `{"url":"","has_custom_certificate":false,"pending_update_count":0}`, true},
+		{"empty", `{}`, false},
+		{"missing url", `{"has_custom_certificate":false,"pending_update_count":0}`, false},
+		{"missing certificate", `{"url":"","pending_update_count":0}`, false},
+		{"missing count", `{"url":"","has_custom_certificate":false}`, false},
+		{"null url", `{"url":null,"has_custom_certificate":false,"pending_update_count":0}`, false},
+		{"null certificate", `{"url":"","has_custom_certificate":null,"pending_update_count":0}`, false},
+		{"null count", `{"url":"","has_custom_certificate":false,"pending_update_count":null}`, false},
+		{"negative count", `{"url":"","has_custom_certificate":false,"pending_update_count":-1}`, false},
+		{"wrong count type", `{"url":"","has_custom_certificate":false,"pending_update_count":"0"}`, false},
+		{"duplicate case", `{"url":"","URL":"https://example.com/telegraph/bots/1/webhook","has_custom_certificate":false,"pending_update_count":0}`, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := fixtureClient(t, func(w http.ResponseWriter, _ *http.Request) { reply(t, w, 200, `{"ok":true,"result":`+tc.result+"}") })
+			info, err := c.WebhookInfo(t.Context())
+			if tc.valid {
+				if err != nil || info == nil || info.URL != "" || info.PendingUpdateCount != 0 {
+					t.Fatal("valid disabled webhook rejected")
+				}
+				return
+			}
+			var de *DeliveryError
+			if info != nil || !errors.As(err, &de) || de.Kind != ProtocolError || !de.Unknown {
+				t.Fatal("invalid webhook info accepted")
 			}
 		})
 	}

@@ -96,7 +96,7 @@ PY
 # Exercise the public API from a distinct module, with a temporary local replace.
 repo=$(pwd -P)
 mkdir "$root/consumer"
-cp consumer_integration_test.go "$root/consumer/"
+cp tests/consumer/consumer_integration_test.go "$root/consumer/"
 cp go.sum "$root/consumer/"
 (
     cd "$root/consumer"

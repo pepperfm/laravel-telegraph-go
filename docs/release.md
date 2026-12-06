@@ -1,6 +1,7 @@
-# Release 1.0.0
+# Release 1.0.1
 
-The stable release covers the supported Go API and 92 of 103 behavioral
+The 1.0.1 patch reorganizes source and test files without changing the public
+API or dependencies. The stable release scope established in 1.0.0 covers the supported Go API and 92 of 103 behavioral
 contracts against the pinned DefStudio Telegraph reference. Eleven
 upstream/API gaps are deliberately deferred. This is not a claim of full
 PHP parity. M7 and M8 stay open until the strict parity gate passes.
@@ -28,7 +29,7 @@ breaking public API changes require a new major version.
 Use the existing module path with the new semantic version:
 
 ```sh
-go get github.com/pepperfm/laravel-telegraph-go@v1.0.0
+go get github.com/pepperfm/laravel-telegraph-go@v1.0.1
 ```
 
 Go 1.27.4 minimum, Laravel Go v0.2.0 and go-telegram/bot v1.31.1 remain
@@ -53,7 +54,7 @@ No automatic worker startup, polling, webhook deletion or retry is added.
 - Scan the exact public candidate and outgoing commits for private
   context and credentials. Tag only a clean, verified commit.
 
-Publish the Go-compatible tag v1.0.0 and use 1.0.0 as the GitHub Release
+Publish the Go-compatible tag v1.0.1 and use 1.0.1 as the GitHub Release
 title. Never replace an existing release tag. The Git tag publishes
 the Go module; the GitHub Release carries changelog notes. After publishing,
 use a fresh temporary Go module with normal public proxy and checksum
@@ -61,9 +62,9 @@ settings, no replace, and verify:
 
 ```sh
 go mod init example.com/telegraph-release-check
-go get github.com/pepperfm/laravel-telegraph-go@v1.0.0
+go get github.com/pepperfm/laravel-telegraph-go@v1.0.1
 go list -m -json github.com/pepperfm/laravel-telegraph-go
-go mod download -json github.com/pepperfm/laravel-telegraph-go@v1.0.0
+go mod download -json github.com/pepperfm/laravel-telegraph-go@v1.0.1
 go mod verify
 ```
 

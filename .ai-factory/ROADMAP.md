@@ -21,6 +21,10 @@
 - [ ] M8 Integration parity: native SDK routing/lifecycle/options, webhooks/polling, storage, notifications, queue, fakes, CLI, framework integration; resolve upstream gaps manual polling/custom endpoint, сохранить Go API 0.2.x.
 - [x] M9 Release readiness 1.0.0: согласованный scope 92/103, отдельный release-parity gate, make verify, документация ограничений и migration guide. Публикация через Git tag v1.0.0 по запросу.
 
+## v1.0.1 — source organization
+
+- [x] Consolidate files by responsibility while preserving public API, implementation and test declarations; group examples and regressions, relocate the independent consumer fixture. Release scope unchanged.
+
 ## После 1.0.0 — upstream parity follow-up
 - [ ] Повторно проверить 9 M7 и 2 M8 SDK/API gaps после обновления SDK; добавлять совместимо в минорных версиях, несовместимые изменения требуют следующего major. Строгий make parity остаётся критерием закрытия M7/M8.
 

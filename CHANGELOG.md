@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1 - 2026-12-06
+
+- Consolidate implementation and test files by responsibility; move the independent consumer fixture to `tests/consumer/`.
+- Preserve all public declarations, behavior, test cases, build constraints, dependencies, schema, and the 1.0.0 release scope.
+
 ## 1.0.0 - 2026-12-06
 
 Stable supported Go API; 92/103 verified behavioral contracts. The 11 upstream/API gaps are explicitly deferred; see [release limitations](docs/release.md#deferred-sdkapi-contracts). This release does not claim complete PHP parity.
