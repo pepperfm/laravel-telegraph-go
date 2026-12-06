@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.0.0 - 2026-12-06
+
+Stable supported Go API; 92/103 verified behavioral contracts. The 11 upstream/API gaps are explicitly deferred; see [release limitations](docs/release.md#deferred-sdkapi-contracts). This release does not claim complete PHP parity.
+
+### Added and hardened
 
 - M8.11–12: verify typed error/diagnostics contracts, guard malformed API and binary transport responses, validate native registration and exercise all opt-ins in one application and independent consumer.
 
@@ -44,7 +48,7 @@
 
 - M7.1–2: extend the existing message builder with Markdown modes, silent/protected sends, replies and threads. Add native SDK send/edit/markup, delete, forward, copy and pin/unpin operations and immutable keyboard layout helpers.
 - Native inline/reply keyboard variants use SDK models; preserve v0.2.x APIs and reject new direct-message options that the queued notification snapshot cannot represent yet.
-- Functional parity with pinned DefStudio Telegraph, not full SDK duplication, is the v1.0.0 target.
+- Functional parity with pinned DefStudio Telegraph remains the long-term target; the stable release explicitly defers eleven SDK/API gaps.
 
 ## v0.2.0
 

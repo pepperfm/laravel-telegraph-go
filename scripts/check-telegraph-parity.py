@@ -185,7 +185,35 @@ def verify_events(events, required):
     return len(required)
 
 
-def verify(contracts, features, milestone, integration=False, report=False):
+# Explicitly accepted upstream gaps for the 1.0.0 release only.
+RELEASE_GAPS = {
+    "TestParity/api-edit-message-media",
+    "TestParity/api-promote-chat-member",
+    "TestParity/member-permissions",
+    "TestParity/api-edit-forum-topic",
+    "TestParity/topic-data",
+    "TestParity/api-edit-chat-invite-link",
+    "TestParity/chat-options",
+    "TestParity/api-get-chat-menu-button",
+    "TestParity/rich-content",
+    "TestParity/polling-one-shot",
+    "TestParity/custom-api-request",
+}
+
+
+def verify_release_events(events, required):
+    statuses, parent_passed = contract_events(events, required)
+    missing = {name for name, status in statuses.items() if status == "MISSING"}
+    if (not parent_passed or not RELEASE_GAPS <= required or
+            not missing <= RELEASE_GAPS or
+            any(status in {"FAIL", "SKIP"} for status in statuses.values())):
+        raise ValueError("release behavioral coverage incomplete outside approved SDK gaps")
+    for name in sorted(missing):
+        print(f"{name}: DEFERRED (approved upstream gap)")
+    return sum(status == "PASS" for status in statuses.values())
+
+
+def verify(contracts, features, milestone, integration=False, report=False, release=False):
     required = {r["test"] for r in contracts.values() if milestone == "all" or features[r["feature"]]["owner"] == milestone}
     args = ["go", "test", "-mod=readonly", "-count=1", "-json", "-run", "^TestParity$"]
     if integration:
@@ -205,8 +233,9 @@ def verify(contracts, features, milestone, integration=False, report=False):
     if result.returncode:
         # Do not echo arbitrary test payloads or credentials.
         raise ValueError("behavioral test suite failed; inspect the local Go test run")
-    count = verify_events(events, required)
-    print(f"Behavioral coverage {milestone}: {count}/{len(required)} executed PASS")
+    count = verify_release_events(events, required) if release else verify_events(events, required)
+    print(f"Behavioral coverage {milestone}: {count}/{len(required)} executed PASS" +
+          (" (1.0.0 release gate)" if release else ""))
 
 
 def main():
@@ -215,9 +244,10 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--verify", choices=["M7", "M8", "all"])
     mode.add_argument("--report", choices=["M8"])
+    mode.add_argument("--release", action="store_true")
     parser.add_argument("--integration", action="store_true")
     args = parser.parse_args()
-    milestone = args.verify or args.report
+    milestone = "all" if args.release else args.verify or args.report
     if args.integration and milestone not in {"M8", "all"}:
         parser.error("--integration is reserved for the isolated integration runner")
     if milestone in {"M8", "all"} and not args.integration:
@@ -232,7 +262,7 @@ def main():
     print(f"Telegraph inventory: {len(data['symbols'])} declarations, {len(data['endpoints'])} endpoints, {len(contracts)} contracts, {len(features)} features")
     print(f"Required SDK client methods: {sum(s.startswith('bot.Bot.') for s in required_sdk)}; inventory only, not behavioral coverage")
     if milestone:
-        verify(contracts, features, milestone, args.integration, report=bool(args.report))
+        verify(contracts, features, milestone, args.integration, report=bool(args.report), release=args.release)
 
 
 if __name__ == "__main__":

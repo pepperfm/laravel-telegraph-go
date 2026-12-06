@@ -50,6 +50,9 @@ export TELEGRAPH_TEST_CLUSTER="$root"
 export GOWORK=off
 export CGO_ENABLED=1
 case "${1:-}" in
+    release)
+        python3 scripts/check-telegraph-parity.py --release --integration
+        exit 0 ;;
     parity)
         python3 scripts/check-telegraph-parity.py --verify all --integration
         exit 0 ;;

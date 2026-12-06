@@ -1,4 +1,4 @@
-.PHONY: check test verify format build vet lint race vuln modules integration inventory parity-m7 parity-m8 parity-report-m8 parity
+.PHONY: check test verify format build vet lint race vuln modules integration inventory parity-m7 parity-m8 parity-report-m8 parity release-parity
 
 export GOWORK := off
 
@@ -60,3 +60,6 @@ parity-report-m8: inventory
 
 parity: inventory
 	./scripts/integration.sh parity
+
+release-parity: inventory
+	./scripts/integration.sh release

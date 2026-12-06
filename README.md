@@ -8,12 +8,22 @@ Fluent Telegram Bot API integration for Laravel Go, inspired by [DefStudio Teleg
 
 Looking for the Rust adapter? See [Laravel Telegraph for Rust](https://github.com/pepperfm/laravel-telegraph-rust) ([crates.io](https://crates.io/crates/laravel-telegraph), [API reference](https://docs.rs/laravel-telegraph)).
 
-## v0.2.x
+## 1.0.0
 
-The v0.2.0 compatibility release targets Laravel Go v0.2.0 and retains the MVP integration scope: persistent bot/chat models,
-fluent messaging, inline keyboards, webhooks, deep links and native notifications.
-Functional parity with DefStudio Telegraph is planned for 1.0; additional SDK-only capabilities are separate. See [SDK inventory and parity scope](docs/sdk-inventory.md). Native long polling is described in [Long polling](docs/polling.md). Typed state storage is described in [Scoped storage](docs/storage.md). Explicit asynchronous delivery is described in [Standalone queued requests](docs/queue.md). See also [Offline testing](docs/testing.md) and [Console workflows](docs/console.md). See [Error contract](docs/errors.md) and [Laravel registration](docs/registration.md).
-For the extended client configuration and typed webhook API, see [Client configuration](docs/foundation.md#client-configuration-m81) and [Webhooks](docs/webhooks.md).
+A stable Go-first adapter for Laravel Go, covering fluent and typed messaging,
+media, administration, interactive and business operations, authenticated
+webhooks, long polling, persistence, scoped storage, notifications, queues,
+offline testing and console workflows.
+
+The release supports 92 of 103 behavioral contracts against the pinned
+DefStudio Telegraph reference. Eleven documented SDK/API gaps are deferred,
+not represented as implemented. See [SDK inventory and parity scope](docs/sdk-inventory.md)
+and [release compatibility and limitations](docs/release.md).
+
+For configuration see [client options](docs/foundation.md#client-configuration-m81),
+[Laravel registration](docs/registration.md), [errors](docs/errors.md),
+[long polling](docs/polling.md), [storage](docs/storage.md), [queues](docs/queue.md),
+[offline testing](docs/testing.md) and [console workflows](docs/console.md).
 
 | Component | Required / tested |
 |---|---|
@@ -27,7 +37,7 @@ For the extended client configuration and typed webhook API, see [Client configu
 Install the library in your Go module:
 
 ```sh
-go get github.com/pepperfm/laravel-telegraph-go@v0.2.0
+go get github.com/pepperfm/laravel-telegraph-go@v1.0.0
 ```
 
 Import the module as:
@@ -52,29 +62,29 @@ requirements. The package does not start a server, worker or polling loop.
 
 ## Messaging
 
-Unreleased main (M7.1–2) adds typed message operations, Markdown modes, native inline/reply markup and explicit delete/forward/copy/pin operations. These are not available in v0.2.0.
+Typed message operations include Markdown modes, native inline/reply markup and explicit delete/forward/copy/pin operations.
 
 See [messaging and inline keyboards](docs/messaging.md) for client creation, send/edit, callbacks, callback encoding and delivery errors.
 
-## Media and files (unreleased)
+## Media and files
 
 See [media operations and bounded file transfers](docs/media.md). Native SDK
 media sends, albums, documented media edits, metadata and streaming downloads
 are implemented. Full PHP edit-media parity remains unresolved for video notes.
 
-## Administration (unreleased)
+## Administration
 
 See [chat, membership, forum and bot administration](docs/administration.md).
 Native SDK operations are available on ChatClient or Client with explicit
 targets. Known SDK representation gaps remain open in the parity matrix.
 
-## Polls, inline mode, payments and games (unreleased)
+## Polls, inline mode, payments and games
 
 See [interactive operations](docs/interactive.md) for native poll/quiz,
 inline answers, invoices, pre-checkout, Star refunds and games.
 The adapter does not store orders, payment state, or game scores.
 
-## Rich messages and business operations (unreleased)
+## Rich messages and business operations
 
 See [rich messages and business operations](docs/rich-business.md) for native
 HTML/Markdown and structured content, scoped business reads and explicit
@@ -88,13 +98,11 @@ See [webhook setup and dispatch](docs/webhooks.md) for the canonical route, regi
 
 See [notifications and deep links](docs/notifications.md) and the [MVP contract matrix](docs/mvp-contracts.md) for native Laravel Go integration and verification.
 
-## v0.2.0 scope and limitations
+## Scope and limitations
 
 - PostgreSQL persistence only; no PHP migration or backwards compatibility guarantee.
-- Plain and HTML text; URL and action inline keyboards; send, edit text,
-  replace markup and callback acknowledgement.
-- Synchronous authenticated message/callback webhook dispatch. Polling, media,
-  payments and other SDK operations outside the MVP are not included.
+- Native SDK request/result types; the documented [SDK gaps](docs/release.md#deferred-sdkapi-contracts)
+  are not part of the supported 1.0.0 surface. No parallel raw API transport.
 - Use Laravel's own queue and application authorization/idempotency.
   No implicit outbound retries or exactly-once delivery guarantee.
 - Use non-nil contexts; framework-bound APIs require a Laravel application
@@ -107,6 +115,7 @@ See the [MVP matrix](docs/mvp-contracts.md) and [release checklist](docs/release
 ```sh
 make check
 make verify
+make release-parity
 ```
 
 Install compatible golangci-lint v2 and govulncheck before verification. A C compiler is required for race tests. Missing tools fail verification rather than silently skipping checks.

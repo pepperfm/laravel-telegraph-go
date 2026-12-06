@@ -217,5 +217,24 @@ class BehaviorRegression(unittest.TestCase):
                 verify(contracts, features, "M8", integration=True, report=True)
 
 
+class ReleaseGateTests(unittest.TestCase):
+    def test_only_approved_missing_contracts_allowed(self):
+        checker = verify.__globals__
+        required = checker["RELEASE_GAPS"] | {"TestParity/ready"}
+        def event(name, action):
+            return {"Package": checker["PACKAGE"], "Test": name, "Action": action}
+        events = [event("TestParity", "pass"), event("TestParity/ready", "run"),
+                  event("TestParity/ready", "pass")]
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(checker["verify_release_events"](events, required), 1)
+            for bad in (events[:1], events[1:],
+                        events + [event(next(iter(checker["RELEASE_GAPS"])), "skip")],
+                        events + [event(next(iter(checker["RELEASE_GAPS"])) + "/wire", "fail")]):
+                with self.assertRaises(ValueError):
+                    checker["verify_release_events"](bad, required)
+            with self.assertRaises(ValueError):
+                checker["verify_release_events"](events, required | {"TestParity/new-gap"})
+
+
 if __name__ == "__main__":
     unittest.main()
