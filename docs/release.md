@@ -24,6 +24,10 @@ these limitations. Re-evaluate the gaps when upstream supports the
 necessary wire semantics. Add compatible functionality in minor releases;
 breaking public API changes require a new major version.
 
+## Laravel Go 0.3 support (1.1.0)
+
+The 1.1.0 release targets Laravel Go v0.3.0 and requires Go 1.27.5. The complete local make verify passed, including race tests, govulncheck, 19 PostgreSQL scenarios and the independent consumer. Existing releases retain their documented dependency baseline; keep v1.0.1 for Laravel Go 0.2 applications. Verify the application before deploying; live Telegram and mixed-version deployments were not tested.
+
 ## Upgrade from 0.2.x
 
 Use the existing module path with the new semantic version:

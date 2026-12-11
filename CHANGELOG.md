@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0 - 2026-12-11
+
+- Target Laravel Go v0.3.0 without changing the adapter's public API or persistence schema.
+- Require Go 1.27.5 and update golang.org/x/net to v0.64.0 (and its required golang.org/x/crypto version) to address vulnerabilities reported by govulncheck.
+- Complete local make verify on Laravel Go v0.3.0: race tests, vulnerability scan, 19 PostgreSQL scenarios and independent consumer.
+
 ## 1.0.1 - 2026-12-06
 
 - Consolidate implementation and test files by responsibility; move the independent consumer fixture to `tests/consumer/`.
