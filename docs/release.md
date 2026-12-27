@@ -1,4 +1,8 @@
-# Release 1.0.1
+# Release 1.2.0
+
+This release targets Laravel Go v0.7.0 and requires Go 1.27.5. Update notification implementations to accept a context as the first argument of `Messages`. The adapter API, queue payloads and database schema are unchanged. Keep v1.1.0 for Laravel Go 0.3.
+
+## Release 1.0.1
 
 The 1.0.1 patch reorganizes source and test files without changing the public
 API or dependencies. The stable release scope established in 1.0.0 covers the supported Go API and 92 of 103 behavioral

@@ -33,7 +33,7 @@ func (r integrationRecipient) TelegramRoute() NotificationRoute { return r.Route
 
 type integrationNotice struct{ Message NotificationMessage }
 
-func (n integrationNotice) Messages(integrationRecipient) (notification.Messages, error) {
+func (n integrationNotice) Messages(context.Context, integrationRecipient) (notification.Messages, error) {
 	return notification.Messages{Channels: []any{n.Message}}, nil
 }
 

@@ -95,14 +95,16 @@ PY
 
 # Exercise the public API from a distinct module, with a temporary local replace.
 repo=$(pwd -P)
+go_version=$(go list -m -f '{{.GoVersion}}')
+go_root=$(go env GOROOT)
 mkdir "$root/consumer"
 cp tests/consumer/consumer_integration_test.go "$root/consumer/"
 cp go.sum "$root/consumer/"
 (
     cd "$root/consumer"
-    export GOPROXY=off
+    export PATH="$go_root/bin:$PATH" GOPROXY=off GOTOOLCHAIN=local
     go mod init example.com/telegraph-consumer
-    go mod edit -go=1.27.4 -require=github.com/pepperfm/laravel-telegraph-go@v0.0.0
+    go mod edit -go="$go_version" -require=github.com/pepperfm/laravel-telegraph-go@v0.0.0
     go mod edit "-replace=github.com/pepperfm/laravel-telegraph-go=$repo"
     go mod tidy
     go test -mod=readonly -tags=integration -race -count=1 -json -run '^TestConsumerIntegration$' ./... >"$root/consumer-results.json"

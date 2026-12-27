@@ -34,7 +34,7 @@ func (r recipient) TelegramRoute() telegraph.NotificationRoute { return r.Route 
 
 type notice struct{ Message telegraph.NotificationMessage }
 
-func (n notice) Messages(recipient) (notification.Messages, error) {
+func (n notice) Messages(context.Context, recipient) (notification.Messages, error) {
 	return notification.Messages{Channels: []any{n.Message}}, nil
 }
 

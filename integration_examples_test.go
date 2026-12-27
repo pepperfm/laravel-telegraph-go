@@ -89,7 +89,7 @@ func (r exampleRecipient) TelegramRoute() telegraph.NotificationRoute { return r
 
 type exampleNotice struct{ message telegraph.NotificationMessage }
 
-func (n exampleNotice) Messages(exampleRecipient) (notification.Messages, error) {
+func (n exampleNotice) Messages(context.Context, exampleRecipient) (notification.Messages, error) {
 	return notification.Messages{Channels: []any{n.message}}, nil
 }
 

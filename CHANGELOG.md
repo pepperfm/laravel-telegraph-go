@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0 - 2026-12-27
+
+- Target Laravel Go v0.7.0. Applications on Laravel Go 0.3 should stay on v1.1.0.
+- Update notification examples and tests for the new context argument to `Messages`.
+- Use the module's Go version and toolchain for the offline consumer test.
+
 ## 1.1.0 - 2026-12-11
 
 - Target Laravel Go v0.3.0 without changing the adapter's public API or persistence schema.
